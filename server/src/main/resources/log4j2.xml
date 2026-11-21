@@ -6,6 +6,19 @@
         </Console>
     </Appenders>
     <Loggers>
+        <!-- Silence 3rd party frameworks -->
+        <Logger name="io.netty" level="warn" additivity="false">
+            <AppenderRef ref="AsyncFile"/>
+        </Logger>
+
+        <Logger name="org.eclipse.jetty" level="warn" additivity="false">
+            <AppenderRef ref="AsyncFile"/>
+        </Logger>
+
+        <Logger name="org.hibernate" level="warn" additivity="false">
+            <AppenderRef ref="AsyncFile"/>
+        </Logger>
+        
         <Root level="DEBUG">
             <AppenderRef ref="Console"/>
         </Root>

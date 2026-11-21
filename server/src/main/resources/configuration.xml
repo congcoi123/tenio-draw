@@ -2,7 +2,7 @@
 <Server>
 
     <Properties>
-        <Property name="profile">default,metrics</Property>
+        <Property name="profile">default</Property>
         <Property name="server-name">TenIO Draw Server</Property>
         <Property name="server-id">tenio-draw-server</Property>
         <Property name="server-address">0.0.0.0</Property>
