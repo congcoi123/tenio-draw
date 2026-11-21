@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Server>
+
+    <Properties>
+        <Property name="profile">default</Property>
+        <Property name="server-name">TenIO Draw Server</Property>
+        <Property name="server-id">tenio-draw-server</Property>
+        <Property name="server-address">0.0.0.0</Property>
+        <Property name="version-code">1</Property>
+        <Property name="version-name">1.0.0</Property>
+        <Property name="enable-terminal-command">false</Property>
+    </Properties>
+
+    <Network>
+        <Sockets>
+            <Port name="tcp" type="tcp">8032</Port>
+            <Port name="websocket" type="websocket">8033</Port>
+            <Port name="udp" type="udp" cacheSize="1">20004</Port>
+        </Sockets>
+        <Properties>
+            <Property name="websocket-using-ssl">false</Property>
+            <Property name="websocket-sender-buffer-size">32768</Property>
+            <Property name="websocket-receiver-buffer-size">32768</Property>
+            <Property name="socket-acceptor-buffer-size">8192</Property>
+            <Property name="socket-reader-buffer-size">32768</Property>
+            <Property name="socket-writer-buffer-size">32768</Property>
+            <!-- Disable transport-level compression; canvas snapshots use portable RLE compression. -->
+            <Property name="packet-compression-threshold-bytes">0</Property>
+            <Property name="allow-change-session">false</Property>
+            <Property name="max-connections-per-ip">50</Property>
+        </Properties>
+    </Network>
+
+    <Configuration>
+        <Workers>
+            <Worker name="processor">2</Worker>
+            <Worker name="socket-reader">4</Worker>
+            <Worker name="socket-writer">2</Worker>
+            <Worker name="websocket-producer">1</Worker>
+            <Worker name="websocket-consumer">2</Worker>
+        </Workers>
+        <Schedules>
+            <Task name="removed-room-scan-interval">60</Task>
+            <Task name="disconnected-player-scan-interval">30</Task>
+            <Task name="main-connection-keepalive-scan-interval">0</Task>
+            <Task name="ccu-scan-interval">60</Task>
+            <Task name="deadlock-scan-interval">60</Task>
+            <Task name="traffic-counter-interval">0</Task>
+            <Task name="system-monitoring-interval">0</Task>
+        </Schedules>
+        <Properties>
+            <Property name="max-session-request-queue-size">256</Property>
+            <Property name="max-session-response-queue-size">256</Property>
+            <Property name="slow-consuming-warning-session-request-threshold">64</Property>
+            <Property name="slow-consuming-warning-session-response-threshold">64</Property>
+            <Property name="keep-player-on-disconnection">true</Property>
+            <Property name="max-number-players">1000</Property>
+            <Property name="max-number-rooms">500</Property>
+            <Property name="main-connection-keepalive-timeout-seconds">0</Property>
+            <Property name="max-player-idle-time">120</Property>
+        </Properties>
+    </Configuration>
+
+    <Extension>
+        <Properties>
+            <Property name="db-jdbc-url">jdbc:h2:file:./data/teniodraw;MODE=MySQL;DATABASE_TO_LOWER=TRUE</Property>
+            <Property name="db-username">sa</Property>
+            <Property name="db-password"></Property>
+        </Properties>
+    </Extension>
+
+</Server>

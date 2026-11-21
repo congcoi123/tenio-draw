@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.tenio.draw</groupId>
+        <artifactId>tenio-draw-parent</artifactId>
+        <version>1.0.0</version>
+    </parent>
+
+    <artifactId>tenio-draw-client-core</artifactId>
+    <name>TenIO Draw - Shared LibGDX Client Core</name>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.tenio.draw</groupId>
+            <artifactId>tenio-draw-shared</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.badlogicgames.gdx</groupId>
+            <artifactId>gdx</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>
