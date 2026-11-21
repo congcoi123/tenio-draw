@@ -44,6 +44,12 @@ build/
 !**/src/main/**/build/
 !**/src/test/**/build/
 
+# IDE
+.idea/
+
+# Database
+data/*.db
+
 # OS-specific files
 .DS_Store
 Thumbs.db

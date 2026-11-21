@@ -2,7 +2,7 @@
 <Server>
 
     <Properties>
-        <Property name="profile">default</Property>
+        <Property name="profile">default,metrics</Property>
         <Property name="server-name">TenIO Draw Server</Property>
         <Property name="server-id">tenio-draw-server</Property>
         <Property name="server-address">0.0.0.0</Property>
@@ -39,15 +39,6 @@
             <Worker name="websocket-producer">1</Worker>
             <Worker name="websocket-consumer">2</Worker>
         </Workers>
-        <Schedules>
-            <Task name="removed-room-scan-interval">60</Task>
-            <Task name="disconnected-player-scan-interval">30</Task>
-            <Task name="main-connection-keepalive-scan-interval">0</Task>
-            <Task name="ccu-scan-interval">60</Task>
-            <Task name="deadlock-scan-interval">60</Task>
-            <Task name="traffic-counter-interval">0</Task>
-            <Task name="system-monitoring-interval">0</Task>
-        </Schedules>
         <Properties>
             <Property name="max-session-request-queue-size">256</Property>
             <Property name="max-session-response-queue-size">256</Property>
@@ -56,6 +47,7 @@
             <Property name="keep-player-on-disconnection">true</Property>
             <Property name="max-number-players">1000</Property>
             <Property name="max-number-rooms">500</Property>
+            <Property name="main-connection-keepalive-scan-interval">0</Property>
             <Property name="main-connection-keepalive-timeout-seconds">0</Property>
             <Property name="max-player-idle-time">120</Property>
         </Properties>
