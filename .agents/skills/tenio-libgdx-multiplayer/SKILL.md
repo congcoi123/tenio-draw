@@ -100,6 +100,7 @@ description: >-
 - Run desktop main `com.tenio.draw.desktop.DesktopLauncher` with the desktop module classpath. Enable **Allow multiple instances** only for desktop clients using the same configuration. Use a unique display name per client and join the same room.
 - Keep the default server single-instance to avoid port/database conflicts. Use separate JVMs, ports, and databases if explicitly testing multiple servers.
 - On macOS, add `-XstartOnFirstThread` to the desktop JVM options.
+- Register LibGDX's `com/badlogic/gdx/utils/lsans-15.fnt` and `lsans-15.png` with `TeaBuilder.addAssets(new AssetFileHandle(path, FileType.Classpath))`. `new BitmapFont()` needs both at browser runtime; successful TeaVM compilation does not verify asset loading. Verify the complete app reaches its login screen without page errors after a clean web build.
 - Run `com.tenio.draw.web.WebBuildTool` with the web module classpath to build browser JavaScript. Never run `WebLauncher` directly on the JVM: browser bindings such as `Window.current()` produce `UnsatisfiedLinkError` there.
 - Use `mvn clean install`, then `mvn -pl client-web compile exec:java -Dexec.mainClass=com.tenio.draw.web.WebBuildTool` from the repository root. Serve `client-web/target/webapp/webapp` with an HTTP server, such as `python -m http.server 8080 --directory client-web/target/webapp/webapp`.
 - Open `http://localhost:8080` and connect to Draw WebSocket port 8033; use TCP port 8032 for desktop. Keep the HTTP site server and Draw game server distinct. Rebuild JavaScript after client changes.

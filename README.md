@@ -52,7 +52,7 @@ Alternatively, after `mvn clean install`, build the browser bundle from the repo
 mvn -pl client-web compile exec:java -Dexec.mainClass=com.tenio.draw.web.WebBuildTool
 ```
 
-With no build-tool arguments, the generated site is written to `client-web/target/webapp/webapp/`, containing `index.html`, `app.js`, and assets. Rebuild the bundle after changing client code.
+With no build-tool arguments, the generated site is written to `client-web/target/webapp/webapp/`, containing `index.html`, `app.js`, and assets. Rebuild the bundle after changing client code. The builder includes LibGDX's bundled default font (`lsans-15.fnt` and `lsans-15.png`) as classpath assets; no manual font download is needed. After updating the builder, rebuild the bundle and hard-refresh the browser (`Ctrl+F5`) to replace cached JavaScript.
 
 Start the Draw server separately. In a terminal at the repository root, serve the generated site:
 

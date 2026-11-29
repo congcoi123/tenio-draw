@@ -1,5 +1,7 @@
 package com.tenio.draw.web;
 
+import com.badlogic.gdx.Files.FileType;
+import com.github.xpenatan.gdx.teavm.backends.shared.config.AssetFileHandle;
 import com.github.xpenatan.gdx.teavm.backends.shared.config.builder.TeaBuilder;
 import com.github.xpenatan.gdx.teavm.backends.web.config.backend.WebBackend;
 import java.io.File;
@@ -26,6 +28,8 @@ public final class WebBuildTool {
 
     new TeaBuilder(webBackend)
         .setMainClass(WebLauncher.class.getName())
+        .addAssets(new AssetFileHandle("com/badlogic/gdx/utils/lsans-15.fnt", FileType.Classpath))
+        .addAssets(new AssetFileHandle("com/badlogic/gdx/utils/lsans-15.png", FileType.Classpath))
         .setObfuscated(false)
         .setOptimizationLevel(TeaVMOptimizationLevel.SIMPLE)
         .build(outDir);
