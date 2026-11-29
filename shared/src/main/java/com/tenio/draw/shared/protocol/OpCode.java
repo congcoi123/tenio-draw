@@ -40,6 +40,11 @@ public final class OpCode {
   public static final byte CLEAR_CANVAS_BROADCAST = 32;
   /** Client request for missed operations starting at {@code fromSeq} (reliable TCP / WS). */
   public static final byte OP_SYNC_REQ = 33;
+  /** Rate-limited, room-serialized bucket fill request. */
+  public static final byte FLOOD_FILL_REQ = 35;
+  /** Rate-limited, room-serialized owner clear request. */
+  public static final byte CLEAR_CANVAS_REQ = 36;
+
   /** Server response delivering missed ordered operations. */
   public static final byte OP_SYNC_BATCH = 34;
 

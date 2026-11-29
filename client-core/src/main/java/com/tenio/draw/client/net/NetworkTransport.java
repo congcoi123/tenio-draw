@@ -13,8 +13,22 @@ public interface NetworkTransport {
   /** Initiates an asynchronous connection to the drawing server. */
   void connect(String host, int port, TransportListener listener);
 
-  /** Sends a message over the reliable channel (TCP on Desktop, WebSocket on Web). */
-  void sendReliable(WireMap message);
+  /**
+   * Queues a message over TCP or WebSocket without waiting for socket I/O.
+   *
+   * @param message application request to encode
+   * @return whether the transport accepted the request locally
+   */
+  boolean sendReliable(WireMap message);
+
+  /**
+   * Dispatches SDK events on the calling render thread without blocking for network I/O.
+   *
+   * @param maximumEvents maximum transport events to process during this frame
+   */
+  default void update(int maximumEvents) {
+    // Browser transport callbacks already run on the browser event thread.
+  }
 
   /**
    * Registers the optional UDP channel after TCP login succeeds (no-op on Web).

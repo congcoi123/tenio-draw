@@ -8,7 +8,6 @@
         <Property name="server-address">0.0.0.0</Property>
         <Property name="version-code">1</Property>
         <Property name="version-name">1.0.0</Property>
-        <Property name="enable-terminal-command">false</Property>
     </Properties>
 
     <Network>
@@ -42,13 +41,13 @@
         <Properties>
             <Property name="max-session-request-queue-size">256</Property>
             <Property name="max-session-response-queue-size">256</Property>
-            <Property name="slow-consuming-warning-session-request-threshold">64</Property>
-            <Property name="slow-consuming-warning-session-response-threshold">64</Property>
+            <Property name="slow-consuming-warning-session-request-threshold">0</Property>
+            <Property name="slow-consuming-warning-session-response-threshold">0</Property>
             <Property name="keep-player-on-disconnection">true</Property>
             <Property name="max-number-players">1000</Property>
             <Property name="max-number-rooms">500</Property>
-            <Property name="main-connection-keepalive-scan-interval">0</Property>
-            <Property name="main-connection-keepalive-timeout-seconds">0</Property>
+            <Property name="main-connection-keepalive-scan-interval">15</Property>
+            <Property name="main-connection-keepalive-timeout-seconds">60</Property>
             <Property name="max-player-idle-time">120</Property>
         </Properties>
     </Configuration>

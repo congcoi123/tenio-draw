@@ -10,6 +10,7 @@ import com.tenio.core.handler.event.EventAccessDatagramChannelRequestValidationR
 import com.tenio.draw.server.service.DrawServerContext;
 import com.tenio.draw.shared.protocol.OpCode;
 import com.tenio.draw.shared.protocol.ProtocolKeys;
+
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Optional;
@@ -20,46 +21,45 @@ import java.util.Optional;
  */
 @EventHandler
 public final class DatagramAccessHandler extends AbstractHandler
-    implements EventAccessDatagramChannelRequestValidation<ZeroMap>,
-    EventAccessDatagramChannelRequestValidationResult<Player> {
+        implements EventAccessDatagramChannelRequestValidation<ZeroMap>,
+        EventAccessDatagramChannelRequestValidationResult<Player> {
 
-  @Override
-  public Optional<Player> onAccessDatagramChannelRequestValidation(ZeroMap message) {
-    if (message == null) {
-      return Optional.empty();
-    }
-    String playerName = message.getString(ProtocolKeys.NAME);
-    String providedToken = message.getString(ProtocolKeys.UDP_TOKEN);
-    if (playerName == null || providedToken == null || providedToken.isEmpty()) {
-      return Optional.empty();
+    @Override
+    public Optional<Player> onAccessDatagramChannelRequestValidation(ZeroMap message) {
+        if (message == null) {
+            return Optional.empty();
+        }
+        String playerName = message.getString(ProtocolKeys.NAME);
+        String providedToken = message.getString(ProtocolKeys.UDP_TOKEN);
+        if (playerName == null || providedToken == null || providedToken.isEmpty()) {
+            return Optional.empty();
+        }
+
+        Optional<Player> playerOpt = api().getPlayerByIdentity(playerName);
+        if (playerOpt.isEmpty()) {
+            return Optional.empty();
+        }
+
+        Player player = playerOpt.get();
+        Object expectedObj = player.getProperty(DrawServerContext.PLAYER_PROP_UDP_TOKEN);
+        if (!(expectedObj instanceof String expectedToken)) {
+            return Optional.empty();
+        }
+        if (!MessageDigest.isEqual(
+                expectedToken.getBytes(StandardCharsets.UTF_8),
+                providedToken.getBytes(StandardCharsets.UTF_8))) {
+            return Optional.empty();
+        }
+        return Optional.of(player);
     }
 
-    Optional<Player> playerOpt = api().getPlayerByIdentity(playerName);
-    if (playerOpt.isEmpty()) {
-      return Optional.empty();
+    @Override
+    public void onAccessDatagramChannelRequestValidationResult(Player player, int udpConv, AccessDatagramChannelResult result) {
+        if (result == AccessDatagramChannelResult.SUCCESS && player != null) {
+            ZeroMap parcel = map()
+                    .putByte(ProtocolKeys.OP, OpCode.UDP_READY)
+                    .putInteger(ProtocolKeys.TENIO_UDP_CONVEY_ID, udpConv);
+            response().setContent(parcel).setRecipientPlayer(player).write();
+        }
     }
-
-    Player player = playerOpt.get();
-    Object expectedObj = player.getProperty(DrawServerContext.PLAYER_PROP_UDP_TOKEN);
-    if (!(expectedObj instanceof String expectedToken)) {
-      return Optional.empty();
-    }
-    if (!MessageDigest.isEqual(
-        expectedToken.getBytes(StandardCharsets.UTF_8),
-        providedToken.getBytes(StandardCharsets.UTF_8))) {
-      return Optional.empty();
-    }
-    return Optional.of(player);
-  }
-
-  @Override
-  public void onAccessDatagramChannelRequestValidationResult(
-      Player player, int udpConv, AccessDatagramChannelResult result) {
-    if (result == AccessDatagramChannelResult.SUCCESS && player != null) {
-      ZeroMap parcel = map()
-          .putByte(ProtocolKeys.OP, OpCode.UDP_READY)
-          .putInteger(ProtocolKeys.TENIO_UDP_CONVEY_ID, udpConv);
-      response().setContent(parcel).setRecipientPlayer(player).write();
-    }
-  }
 }

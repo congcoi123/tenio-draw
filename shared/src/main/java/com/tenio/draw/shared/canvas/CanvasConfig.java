@@ -38,6 +38,9 @@ public final class CanvasConfig {
   /** Maximum RLE-compressed snapshot size accepted by client or server (2 MiB). */
   public static final int MAX_SNAPSHOT_COMPRESSED_BYTES = 2 * 1024 * 1024;
 
+  /** Minimum interval between fills or clears shared by all participants of a room. */
+  public static final int BULK_OPERATION_COOLDOWN_SECONDS = 1;
+
   /** Maximum number of recent operations kept in memory per room for delta catch-up. */
   public static final int ROOM_OP_HISTORY_CAPACITY = 512;
 

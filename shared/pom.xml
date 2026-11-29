@@ -12,23 +12,4 @@
 
     <artifactId>tenio-draw-shared</artifactId>
     <name>TenIO Draw - Shared Protocol &amp; Canvas Engine</name>
-
-    <dependencies>
-        <!-- Zero runtime dependencies so this module compiles cleanly on Server JVM, Desktop, and Web (TeaVM). -->
-        <dependency>
-            <groupId>io.github.congcoi123</groupId>
-            <artifactId>tenio-common</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>io.github.congcoi123</groupId>
-            <artifactId>tenio-core</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.junit.jupiter</groupId>
-            <artifactId>junit-jupiter</artifactId>
-            <scope>test</scope>
-        </dependency>
-    </dependencies>
 </project>

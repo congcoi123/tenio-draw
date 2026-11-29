@@ -85,6 +85,11 @@ public final class RemoteStrokeInterpolator {
     }
   }
 
+  /** @return whether all visual interpolation segments have finished */
+  public boolean isIdle() {
+    return activeStrokes.isEmpty();
+  }
+
   public void clear() {
     activeStrokes.clear();
   }

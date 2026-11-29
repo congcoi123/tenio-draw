@@ -18,6 +18,7 @@ import com.tenio.draw.server.service.SnapshotSender;
 import com.tenio.draw.shared.protocol.ErrorCode;
 import com.tenio.draw.shared.protocol.OpCode;
 import com.tenio.draw.shared.protocol.ProtocolKeys;
+
 import java.util.List;
 
 /**
@@ -26,73 +27,71 @@ import java.util.List;
  */
 @EventHandler
 public final class RoomEventHandler extends AbstractHandler
-    implements EventPlayerJoinedRoomResult<Player, Room>,
-    EventPlayerAfterLeftRoom<Player, Room> {
+        implements EventPlayerJoinedRoomResult<Player, Room>,
+        EventPlayerAfterLeftRoom<Player, Room> {
 
-  @Autowired
-  private DrawServerContext context;
+    @Autowired
+    private DrawServerContext context;
 
-  @Autowired
-  private SnapshotSender snapshotSender;
+    @Autowired
+    private SnapshotSender snapshotSender;
 
-  @Override
-  public void onPlayerJoinedRoomResult(Player player, Room room, PlayerJoinedRoomResult result) {
-    if (result != PlayerJoinedRoomResult.SUCCESS) {
-      String errCode = switch (result) {
-        case INVALID_CREDENTIALS -> ErrorCode.INVALID_PASSWORD;
-        case ROOM_IS_FULL -> ErrorCode.ROOM_FULL;
-        default -> ErrorCode.ROOM_NOT_FOUND;
-      };
-      ZeroMap fail = map()
-          .putByte(ProtocolKeys.OP, OpCode.ROOM_JOIN_RES)
-          .putBoolean(ProtocolKeys.OK, false)
-          .putString(ProtocolKeys.ERR, errCode)
-          .putString(ProtocolKeys.MSG, result.name());
-      response().setContent(fail).setRecipientPlayer(player).write();
-      return;
+    @Override
+    public void onPlayerJoinedRoomResult(Player player, Room room, PlayerJoinedRoomResult result) {
+        if (result != PlayerJoinedRoomResult.SUCCESS) {
+            String errCode = switch (result) {
+                case INVALID_CREDENTIALS -> ErrorCode.INVALID_PASSWORD;
+                case ROOM_IS_FULL -> ErrorCode.ROOM_FULL;
+                default -> ErrorCode.ROOM_NOT_FOUND;
+            };
+            ZeroMap fail = map()
+                    .putByte(ProtocolKeys.OP, OpCode.ROOM_JOIN_RES)
+                    .putBoolean(ProtocolKeys.OK, false)
+                    .putString(ProtocolKeys.ERR, errCode)
+                    .putString(ProtocolKeys.MSG, result.name());
+            response().setContent(fail).setRecipientPlayer(player).write();
+            return;
+        }
+
+        if (!(room instanceof DrawingRoom drawingRoom)) {
+            return;
+        }
+
+        ZeroMap joinRes = map()
+                .putByte(ProtocolKeys.OP, OpCode.ROOM_JOIN_RES)
+                .putBoolean(ProtocolKeys.OK, true)
+                .putLong(ProtocolKeys.ROOM_ID, drawingRoom.getId())
+                .putString(ProtocolKeys.ROOM_NAME, drawingRoom.getName())
+                .putLong(ProtocolKeys.SEQ, drawingRoom.getCanvasState().getCurrentSeq())
+                .putZeroArray(ProtocolKeys.USERS, ProtocolMapper.toUsersArray(drawingRoom.getUserPresences()));
+        if (drawingRoom.getOwnerIdentity() != null) {
+            joinRes.putString(ProtocolKeys.OWNER, drawingRoom.getOwnerIdentity());
+        }
+        response().setContent(joinRes).setRecipientPlayer(player).write();
+
+        // Broadcast updated user list to everyone in the room.
+        ZeroMap usersSync = ProtocolMapper.toUsersSync(drawingRoom.getId(), drawingRoom.getOwnerIdentity(), drawingRoom.getUserPresences());
+        response().setContent(usersSync).setRecipientPlayers(drawingRoom.getSnapshotPlayersList()).write();
+
+        // Stream authoritative canvas snapshot to the newly joined user.
+        snapshotSender.sendSnapshot(player, drawingRoom);
     }
 
-    if (!(room instanceof DrawingRoom drawingRoom)) {
-      return;
+    @Override
+    public void onPlayerAfterLeftRoom(Player player, Room room, PlayerLeaveRoomMode mode, PlayerLeftRoomResult result) {
+        if (result != PlayerLeftRoomResult.SUCCESS || !(room instanceof DrawingRoom drawingRoom)) {
+            return;
+        }
+
+        List<Player> remaining = drawingRoom.getSnapshotPlayersList();
+        if (!remaining.isEmpty()) {
+            ZeroMap usersSync = ProtocolMapper.toUsersSync(
+                    drawingRoom.getId(), drawingRoom.getOwnerIdentity(), drawingRoom.getUserPresences());
+            response().setContent(usersSync).setRecipientPlayers(remaining).write();
+        } else if (context.getPersistenceWorker() != null) {
+            // Room is now empty: asynchronously flush its final canvas state and owner metadata to H2.
+            context.getPersistenceWorker().flushRoomAsync(drawingRoom);
+            context.getPersistenceWorker().saveRoomAsync(drawingRoom);
+        }
     }
-
-    ZeroMap joinRes = map()
-        .putByte(ProtocolKeys.OP, OpCode.ROOM_JOIN_RES)
-        .putBoolean(ProtocolKeys.OK, true)
-        .putLong(ProtocolKeys.ROOM_ID, drawingRoom.getId())
-        .putString(ProtocolKeys.ROOM_NAME, drawingRoom.getName())
-        .putLong(ProtocolKeys.SEQ, drawingRoom.getCanvasState().getCurrentSeq())
-        .putZeroArray(ProtocolKeys.USERS, ProtocolMapper.toUsersArray(drawingRoom.getUserPresences()));
-    if (drawingRoom.getOwnerIdentity() != null) {
-      joinRes.putString(ProtocolKeys.OWNER, drawingRoom.getOwnerIdentity());
-    }
-    response().setContent(joinRes).setRecipientPlayer(player).write();
-
-    // Broadcast updated user list to everyone in the room.
-    ZeroMap usersSync = ProtocolMapper.toUsersSync(
-        drawingRoom.getId(), drawingRoom.getOwnerIdentity(), drawingRoom.getUserPresences());
-    response().setContent(usersSync).setRecipientPlayers(drawingRoom.getSnapshotPlayersList()).write();
-
-    // Stream authoritative canvas snapshot to the newly joined user.
-    snapshotSender.sendSnapshot(player, drawingRoom);
-  }
-
-  @Override
-  public void onPlayerAfterLeftRoom(
-      Player player, Room room, PlayerLeaveRoomMode mode, PlayerLeftRoomResult result) {
-    if (result != PlayerLeftRoomResult.SUCCESS || !(room instanceof DrawingRoom drawingRoom)) {
-      return;
-    }
-
-    List<Player> remaining = drawingRoom.getSnapshotPlayersList();
-    if (!remaining.isEmpty()) {
-      ZeroMap usersSync = ProtocolMapper.toUsersSync(
-          drawingRoom.getId(), drawingRoom.getOwnerIdentity(), drawingRoom.getUserPresences());
-      response().setContent(usersSync).setRecipientPlayers(remaining).write();
-    } else if (context.getPersistenceWorker() != null) {
-      // Room is now empty: asynchronously flush its final canvas state and owner metadata to H2.
-      context.getPersistenceWorker().flushRoomAsync(drawingRoom);
-      context.getPersistenceWorker().saveRoomAsync(drawingRoom);
-    }
-  }
 }

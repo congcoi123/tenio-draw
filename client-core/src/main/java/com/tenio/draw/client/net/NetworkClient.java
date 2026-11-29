@@ -21,6 +21,9 @@ public final class NetworkClient implements TransportListener {
     void onMessageReceived(WireMap message, boolean fromUdp);
   }
 
+  private static final int MAX_EVENTS_PER_FRAME = 128;
+  private static final int MAX_PENDING_EVENTS = 1024;
+
   private static final float HEARTBEAT_INTERVAL_SECONDS = 15.0f;
   private static final float INITIAL_RECONNECT_DELAY_SECONDS = 1.5f;
   private static final float MAX_RECONNECT_DELAY_SECONDS = 6.0f;
@@ -41,6 +44,8 @@ public final class NetworkClient implements TransportListener {
   private float reconnectTimer;
   private float reconnectDelay = INITIAL_RECONNECT_DELAY_SECONDS;
   private long clientOpCounter;
+  private long roomId;
+  private long connectionGeneration;
 
   public NetworkClient(NetworkTransport transport) {
     this.transport = transport;
@@ -80,16 +85,19 @@ public final class NetworkClient implements TransportListener {
     this.port = port;
     this.displayName = displayName;
     this.reconnectToken = null;
+    this.roomId = 0L;
+    this.clientOpCounter = 0L;
     this.intentionalDisconnect = false;
     this.udpReady = false;
     this.reconnectDelay = INITIAL_RECONNECT_DELAY_SECONDS;
     setStatus(ConnectionStatus.CONNECTING, "Connecting to " + host + ":" + port);
-    transport.connect(host, port, this);
+    connectTransport();
   }
 
   /** Intentionally disconnects and cancels automatic reconnection. */
   public void disconnect() {
     this.intentionalDisconnect = true;
+    this.connectionGeneration++;
     this.reconnectToken = null;
     this.udpReady = false;
     transport.disconnect();
@@ -123,19 +131,33 @@ public final class NetworkClient implements TransportListener {
 
   public void sendLeaveRoom() {
     sendReliable(new WireMap().putByte(ProtocolKeys.OP, OpCode.ROOM_LEAVE_REQ));
+    roomId = 0L;
   }
 
   public void sendToolUpdate(DrawingTool tool, int colorIndex, int brushSize) {
     sendReliable(new WireMap()
         .putByte(ProtocolKeys.OP, OpCode.TOOL_UPDATE)
+        .putLong(ProtocolKeys.ROOM_ID, roomId)
         .putByte(ProtocolKeys.TOOL, tool.code())
         .putInt(ProtocolKeys.COLOR, colorIndex)
         .putInt(ProtocolKeys.BRUSH_SIZE, brushSize));
   }
 
-  public void sendDrawOp(DrawingOp op) {
-    sendReliable(new WireMap()
-        .putByte(ProtocolKeys.OP, OpCode.DRAW_OP_REQ)
+  /**
+   * Queues drawing intent using the separate stroke, fill or clear command.
+   *
+   * @param op local operation with a monotonically increasing client ID
+   * @return whether the request was accepted by the transport
+   */
+  public boolean sendDrawOp(DrawingOp op) {
+    byte command = switch (op.opType()) {
+      case FLOOD_FILL -> OpCode.FLOOD_FILL_REQ;
+      case CLEAR_CANVAS -> OpCode.CLEAR_CANVAS_REQ;
+      default -> OpCode.DRAW_OP_REQ;
+    };
+    return sendReliable(new WireMap()
+        .putByte(ProtocolKeys.OP, command)
+        .putLong(ProtocolKeys.ROOM_ID, roomId)
         .putLong(ProtocolKeys.CLIENT_OP_ID, op.clientOpId())
         .putByte(ProtocolKeys.OP_TYPE, op.opType().code())
         .putInt(ProtocolKeys.X0, op.x0())
@@ -149,18 +171,32 @@ public final class NetworkClient implements TransportListener {
   public void sendOpSyncRequest(long fromSeq) {
     sendReliable(new WireMap()
         .putByte(ProtocolKeys.OP, OpCode.OP_SYNC_REQ)
+        .putLong(ProtocolKeys.ROOM_ID, roomId)
+        .putLong(ProtocolKeys.CLIENT_OP_ID, clientOpCounter)
         .putLong(ProtocolKeys.FROM_SEQ, fromSeq));
   }
 
-  public void sendReliable(WireMap message) {
+  /**
+   * Sends without blocking the render thread or hiding transport backpressure.
+   *
+   * @param message application request
+   * @return whether the connected transport accepted this request locally
+   */
+  public boolean sendReliable(WireMap message) {
     if (status == ConnectionStatus.CONNECTED || status == ConnectionStatus.CONNECTING) {
-      transport.sendReliable(message);
+      boolean accepted = transport.sendReliable(message);
+      if (!accepted && listener != null) {
+        listener.onStatusChanged(status, "Send queue busy; request was not sent");
+      }
+      return accepted;
     }
+    return false;
   }
 
   /** Must be called once per frame on the LibGDX render thread. */
   public void update(float delta) {
-    while (true) {
+    transport.update(MAX_EVENTS_PER_FRAME);
+    for (int dispatched = 0; dispatched < MAX_EVENTS_PER_FRAME; dispatched++) {
       Runnable event;
       synchronized (queueLock) {
         event = pendingEvents.pollFirst();
@@ -184,7 +220,7 @@ public final class NetworkClient implements TransportListener {
       if (reconnectTimer <= 0f) {
         reconnectTimer = reconnectDelay;
         reconnectDelay = Math.min(MAX_RECONNECT_DELAY_SECONDS, reconnectDelay * 1.5f);
-        transport.connect(host, port, this);
+        connectTransport();
       }
     }
   }
@@ -239,6 +275,9 @@ public final class NetworkClient implements TransportListener {
 
   private void handleInboundOnRenderThread(WireMap message, boolean fromUdp) {
     byte op = message.getByte(ProtocolKeys.OP);
+    if (op == OpCode.ROOM_JOIN_RES && message.getBoolean(ProtocolKeys.OK)) {
+      roomId = message.getLong(ProtocolKeys.ROOM_ID);
+    }
     if (op == OpCode.LOGIN_RES) {
       boolean ok = message.getBoolean(ProtocolKeys.OK);
       if (ok) {
@@ -256,6 +295,7 @@ public final class NetworkClient implements TransportListener {
         // Explicit login/token rejection: stop auto-reconnect so user can re-enter name.
         this.intentionalDisconnect = true;
         this.reconnectToken = null;
+        transport.disconnect();
         setStatus(ConnectionStatus.DISCONNECTED, message.getString(ProtocolKeys.MSG));
       }
     } else if (op == OpCode.UDP_READY) {
@@ -281,9 +321,53 @@ public final class NetworkClient implements TransportListener {
     }
   }
 
+  private void connectTransport() {
+    long generation = ++connectionGeneration;
+    transport.connect(host, port, new TransportListener() {
+      @Override
+      public void onConnected() {
+        if (generation == connectionGeneration) {
+          NetworkClient.this.onConnected();
+        }
+      }
+
+      @Override
+      public void onMessage(WireMap message, boolean fromUdp) {
+        if (generation == connectionGeneration) {
+          NetworkClient.this.onMessage(message, fromUdp);
+        }
+      }
+
+      @Override
+      public void onDisconnected(String reason) {
+        if (generation == connectionGeneration) {
+          NetworkClient.this.onDisconnected(reason);
+        }
+      }
+
+      @Override
+      public void onError(String message) {
+        if (generation == connectionGeneration) {
+          NetworkClient.this.onError(message);
+        }
+      }
+    });
+  }
+
   private void enqueue(Runnable task) {
     synchronized (queueLock) {
-      pendingEvents.addLast(task);
+      if (pendingEvents.size() >= MAX_PENDING_EVENTS) {
+        pendingEvents.clear();
+        transport.disconnect();
+        pendingEvents.addLast(() -> onDisconnected("Client event queue overflow; recovering connection"));
+        return;
+      }
+      long generation = connectionGeneration;
+      pendingEvents.addLast(() -> {
+        if (generation == connectionGeneration) {
+          task.run();
+        }
+      });
     }
   }
 }

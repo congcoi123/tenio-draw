@@ -4,52 +4,79 @@ import com.tenio.draw.client.net.NetworkTransport;
 import com.tenio.draw.client.net.TransportListener;
 import com.tenio.draw.shared.protocol.WireCodec;
 import com.tenio.draw.shared.protocol.WireMap;
-import org.teavm.jso.JSBody;
-import org.teavm.jso.JSObject;
-import org.teavm.jso.typedarrays.ArrayBuffer;
+import org.teavm.jso.browser.Window;
 import org.teavm.jso.typedarrays.Int8Array;
+import org.teavm.jso.websocket.WebSocket;
 
-/**
- * Web {@link NetworkTransport} using the browser's native binary {@code WebSocket} API
- * via TeaVM JSO bindings.
- *
- * <p>Sends and receives unprefixed TenIO {@code BinaryWebSocketFrame} packets encoded by
- * {@link WireCodec} — identical application protocol to Desktop TCP/UDP.
- */
+/** Browser-native WebSocket adapter sharing Draw's command protocol with the Java SDK. */
 public final class WebNetworkTransport implements NetworkTransport {
 
   public static final int DEFAULT_WS_PORT = 8033;
+  private static final int OPEN_STATE = 1;
+  private static final int MAX_BUFFERED_BYTES = 2 * 1024 * 1024;
 
-  private JSObject socket;
-  private TransportListener activeListener;
-  private boolean connected;
+  private WebSocket socket;
 
   @Override
   public void connect(String host, int port, TransportListener listener) {
     disconnect();
-    this.activeListener = listener;
-    this.connected = false;
-    String scheme = isPageHttps() ? "wss://" : "ws://";
-    String url = scheme + host + ":" + port + "/";
-    this.socket = openWebSocket(url, this);
+    String scheme = "https:".equals(Window.current().getLocation().getProtocol()) ? "wss://" : "ws://";
+    String authority = host.contains(":") && !host.startsWith("[") ? "[" + host + "]" : host;
+    WebSocket connection = new WebSocket(scheme + authority + ":" + port + "/");
+    socket = connection;
+    connection.setBinaryType("arraybuffer");
+    connection.onOpen(event -> {
+      if (socket == connection) {
+        listener.onConnected();
+      }
+    });
+    connection.onMessage(event -> {
+      if (socket != connection) {
+        return;
+      }
+      try {
+        Int8Array view = Int8Array.create(event.getDataAsArray());
+        byte[] bytes = new byte[view.getLength()];
+        for (int i = 0; i < bytes.length; i++) {
+          bytes[i] = view.get(i);
+        }
+        listener.onMessage(WireCodec.decodeUnprefixedPacket(bytes), false);
+      } catch (RuntimeException exception) {
+        listener.onError("WebSocket decode error: " + exception.getMessage());
+      }
+    });
+    connection.onClose(event -> {
+      if (socket == connection) {
+        socket = null;
+        listener.onDisconnected("WebSocket closed (code=" + event.getCode() + ")");
+      }
+    });
+    connection.onError(event -> {
+      if (socket == connection) {
+        listener.onError("WebSocket connection error");
+      }
+    });
   }
 
   @Override
-  public void sendReliable(WireMap message) {
-    if (socket == null || !connected) {
-      return;
+  public boolean sendReliable(WireMap message) {
+    WebSocket connection = socket;
+    if (connection == null || connection.getReadyState() != OPEN_STATE
+        || connection.getBufferedAmount() > MAX_BUFFERED_BYTES) {
+      return false;
     }
     byte[] encoded = WireCodec.encodePacket(message, false);
     Int8Array array = Int8Array.create(encoded.length);
     for (int i = 0; i < encoded.length; i++) {
       array.set(i, encoded[i]);
     }
-    sendBinary(socket, array.getBuffer());
+    connection.send(array.getBuffer());
+    return true;
   }
 
   @Override
   public void enableUdp(String host, int udpPort, String playerName, String udpToken) {
-    // Web uses bidirectional WebSocket for all drawing and control traffic.
+    // Browsers use their reliable WebSocket connection for every canvas message.
   }
 
   @Override
@@ -64,80 +91,10 @@ public final class WebNetworkTransport implements NetworkTransport {
 
   @Override
   public void disconnect() {
-    connected = false;
-    JSObject s = this.socket;
-    this.socket = null;
-    if (s != null) {
-      closeWebSocket(s);
-    }
-  }
-
-  /** Invoked from JS {@code socket.onopen}. */
-  void handleOpen() {
-    connected = true;
-    if (activeListener != null) {
-      activeListener.onConnected();
-    }
-  }
-
-  /** Invoked from JS {@code socket.onmessage} with binary {@link ArrayBuffer}. */
-  void handleBinaryMessage(ArrayBuffer buffer) {
-    if (activeListener == null || buffer == null) {
-      return;
-    }
-    try {
-      Int8Array view = Int8Array.create(buffer);
-      int len = view.getLength();
-      byte[] bytes = new byte[len];
-      for (int i = 0; i < len; i++) {
-        bytes[i] = view.get(i);
-      }
-      WireMap decoded = WireCodec.decodeUnprefixedPacket(bytes);
-      activeListener.onMessage(decoded, false);
-    } catch (RuntimeException exception) {
-      activeListener.onError("WebSocket decode error: " + exception.getMessage());
-    }
-  }
-
-  /** Invoked from JS {@code socket.onclose}. */
-  void handleClose(int code) {
-    connected = false;
+    WebSocket connection = socket;
     socket = null;
-    if (activeListener != null) {
-      activeListener.onDisconnected("WebSocket closed (code=" + code + ")");
+    if (connection != null) {
+      connection.close();
     }
   }
-
-  /** Invoked from JS {@code socket.onerror}. */
-  void handleError() {
-    if (activeListener != null) {
-      activeListener.onError("WebSocket connection error");
-    }
-  }
-
-  @JSBody(script = "return window.location && window.location.protocol === 'https:';")
-  private static native boolean isPageHttps();
-
-  @JSBody(
-      params = {"url", "bridge"},
-      script = """
-          var ws = new WebSocket(url);
-          ws.binaryType = 'arraybuffer';
-          ws.onopen = function() { bridge.$handleOpen(); };
-          ws.onmessage = function(ev) {
-            if (ev.data instanceof ArrayBuffer) {
-              bridge.$handleBinaryMessage(ev.data);
-            }
-          };
-          ws.onclose = function(ev) { bridge.$handleClose(ev.code || 0); };
-          ws.onerror = function() { bridge.$handleError(); };
-          return ws;
-          """)
-  private static native JSObject openWebSocket(String url, WebNetworkTransport bridge);
-
-  @JSBody(params = {"ws", "buffer"}, script = "if (ws.readyState === 1) { ws.send(buffer); }")
-  private static native void sendBinary(JSObject ws, ArrayBuffer buffer);
-
-  @JSBody(params = {"ws"}, script = "try { ws.close(); } catch (e) {}")
-  private static native void closeWebSocket(JSObject ws);
 }

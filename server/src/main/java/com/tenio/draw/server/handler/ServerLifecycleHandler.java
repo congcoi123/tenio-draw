@@ -14,28 +14,28 @@ import com.tenio.draw.server.service.DrawServerContext;
  */
 @EventHandler
 public final class ServerLifecycleHandler extends AbstractHandler
-    implements EventServerInitialization, EventServerTeardown {
+        implements EventServerInitialization, EventServerTeardown {
 
-  @Autowired
-  private DrawServerConfiguration configuration;
+    @Autowired
+    private DrawServerConfiguration configuration;
 
-  @Autowired
-  private DrawServerContext context;
+    @Autowired
+    private DrawServerContext context;
 
-  @Override
-  public void onServerInitialization(String serverName) {
-    context.initialize(configuration, api());
-    if (isInfoEnabled()) {
-      info("DRAW SERVER READY", buildgen(serverName, " initialized with ",
-          context.getAllRooms().size(), " room(s), UDP port=", api().getUdpPort()));
+    @Override
+    public void onServerInitialization(String serverName) {
+        context.initialize(configuration, api());
+        if (isInfoEnabled()) {
+            info("DRAW SERVER READY", buildgen(serverName, " initialized with ",
+                    context.getAllRooms().size(), " room(s), UDP port=", api().getUdpPort()));
+        }
     }
-  }
 
-  @Override
-  public void onServerTeardown(String serverName) {
-    if (isInfoEnabled()) {
-      info("DRAW SERVER TEARDOWN", "Flushing snapshots and closing database pool...");
+    @Override
+    public void onServerTeardown(String serverName) {
+        if (isInfoEnabled()) {
+            info("DRAW SERVER TEARDOWN", "Flushing snapshots and closing database pool...");
+        }
+        context.shutdown();
     }
-    context.shutdown();
-  }
 }

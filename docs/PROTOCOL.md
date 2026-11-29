@@ -1,6 +1,6 @@
 # Wire Protocol Specification
 
-All Desktop (TCP/UDP) and Web (WebSocket) clients share a single binary application protocol encoded as TenIO `ZeroMap` (`DataType.ZERO = 0`) by `com.tenio.draw.shared.protocol.WireCodec`.
+All Desktop (TCP/UDP) and Web (WebSocket) clients share a single binary application protocol encoded as TenIO `ZeroMap` (`DataType.ZERO = 0`). Desktop uses the official SDK codec; browsers use the portable `WireCodec`. The SDK writes the command `op` as a short; browser requests and server replies use a byte. `DrawClientCommandPolicy` accepts either request representation.
 
 ## 1. Transport Framing
 
@@ -29,16 +29,18 @@ Every packet begins with TenIO's 1-byte header (`CodecUtility` / `PacketHeaderTy
 | `14` | `ROOM_LEAVE_REQ` | C → S | TCP | WS | — |
 | `15` | `ROOM_JOIN_RES` | S → C | TCP | WS | `ok`, `err`, `msg`, `rid`, `nm`, `own`, `seq`, `us` |
 | `16` | `ROOM_USERS_SYNC` | S → C | TCP | WS | `rid`, `own`, `us` (array of `{n, tl, col, sz, on}`) |
-| `20` | `TOOL_UPDATE` | C ↔ S | TCP | WS | `rid` (S→C), `n` (S→C), `tl` (0=Pen,1=Eraser,2=Bucket), `col`, `sz` |
-| `30` | `DRAW_OP_REQ` | C → S | TCP | WS | `cid` (clientOpId), `ot` (1=Stroke,2=Erase,3=Fill,4=Clear), `x0,y0,x1,y1`, `col`, `sz` |
-| `31` | `DRAW_OP_BROADCAST` | S → C | **UDP** | WS | `rid`, `seq`, `cid`, `n`, `ot`, `x0,y0,x1,y1`, `col`, `sz` |
+| `20` | `TOOL_UPDATE` | C ↔ S | TCP | WS | `rid`, `n` (S→C), `tl` (0=Pen,1=Eraser,2=Bucket), `col`, `sz` |
+| `30` | `DRAW_OP_REQ` | C → S | TCP | WS | `rid`, `cid` (clientOpId), `ot` (1=Stroke,2=Erase), `x0,y0,x1,y1`, `col`, `sz` |
+| `31` | `DRAW_OP_BROADCAST` | S → C | UDP for strokes; TCP for fill | WS | `rid`, `seq`, `cid`, `n`, `ot`, `x0,y0,x1,y1`, `col`, `sz` |
 | `32` | `CLEAR_CANVAS_BROADCAST` | S → C | **TCP** | WS | `rid`, `seq`, `cid`, `n`, `ot=4` |
-| `33` | `OP_SYNC_REQ` | C → S | TCP | WS | `fs` (fromSeq) |
-| `34` | `OP_SYNC_BATCH` | S → C | TCP | WS | `rid`, `seq`, `ops` (array of `DRAW_OP_BROADCAST` maps) |
+| `33` | `OP_SYNC_REQ` | C → S | TCP | WS | `rid`, `fs` (fromSeq), `cid` (last sent client operation) |
+| `34` | `OP_SYNC_BATCH` | S → C | TCP | WS | `rid`, `seq`, `ack` (client barrier), `ops` (array of `DRAW_OP_BROADCAST` maps) |
+| `35` | `FLOOD_FILL_REQ` | C → S | TCP | WS | `rid`, `cid`, `ot=3`, `x0,y0`, `col`, `sz` |
+| `36` | `CLEAR_CANVAS_REQ` | C → S | TCP | WS | `rid`, `cid`, `ot=4` |
 | `40` | `SNAPSHOT_BEGIN` | S → C | TCP | WS | `rid`, `seq`, `w`, `h`, `tot` (totalChunks), `len` (rleBytes) |
 | `41` | `SNAPSHOT_CHUNK` | S → C | TCP | WS | `rid`, `seq`, `idx` (chunkIndex), `dat` (`byte[]`) |
-| `42` | `SNAPSHOT_END` | S → C | TCP | WS | `rid`, `seq`, `crc` (unsigned IEEE CRC32 of decoded pixels) |
-| `50` | `UDP_READY` | S → C | TCP | — | `c` (TenIO UDP convey ID) |
+| `42` | `SNAPSHOT_END` | S → C | TCP | WS | `rid`, `seq`, `crc` (unsigned IEEE CRC32 of decoded pixels), `ack` |
+| `50` | `UDP_READY` | S → C | TCP | — | `u` (TenIO UDP convey ID) |
 | `99` | `ERROR` | S → C | TCP | WS | `err` (ErrorCode), `msg` |
 
 ## 3. Authenticated Desktop UDP Handshake
@@ -46,7 +48,16 @@ Every packet begins with TenIO's 1-byte header (`CodecUtility` / `PacketHeaderTy
 1. Client logs in over TCP (`LOGIN_REQ` / `RECONNECT_REQ`) and receives `LOGIN_RES` containing `up` (UDP port) and `utk` (per-session random `udpToken`).
 2. Client binds a connected `DatagramSocket` to `(host, up)` and sends an unprefixed `ZeroMap` `{ "d": { "n": "<displayName>", "utk": "<udpToken>" } }`.
 3. Server validates `(n, utk)` in constant time via `DatagramAccessHandler`, binds the session's `DatagramChannel`, and replies over TCP with `UDP_READY`.
-4. Subsequent `DRAW_OP_BROADCAST` messages are delivered to that Desktop client over UDP.
+4. The desktop adapter gives the returned `u` convey ID to the SDK. Pen/eraser broadcasts prefer UDP. Fill and clear remain reliable.
+5. The SDK sends a UDP keepalive every 15 seconds using `{u: conveyId, d: heartbeat}`. TCP application heartbeats run separately; UDP activity never substitutes for reliable main-connection keepalive.
+
+## Recovery and bulk commands
+
+All canvas requests carry `rid` so stale input cannot mutate a different room after a transition. The default client sends a reliable sync every two seconds, retries a missing response after one second, and requests gaps after 80 ms. `fs=0` requests a complete snapshot. At most 64 operations are included in a delta response; larger recoveries use a snapshot.
+
+A recovery response's `ack` covers client operations sent before that request. Retire those predictions only after applying every authoritative operation through the response's `seq`. An empty delta still carries this barrier, allowing a final rejected prediction to be removed without requiring another drawing operation.
+
+Commands 30, 35 and 36 accept only their corresponding operation types. Stroke/erase run INLINE; fill and clear use ROOM execution. Their shared canvas lock establishes the authoritative order. Fill and clear are limited individually to one request/second per player, burst one, and share an additional one-second room cooldown. Only the room owner may clear.
 
 ## 4. Standardized Error Codes (`ErrorCode`)
 

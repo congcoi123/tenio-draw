@@ -22,9 +22,9 @@ public final class ProtocolKeys {
   public static final String UDP_TOKEN = "utk";
   /** Server UDP port ({@code int}). */
   public static final String UDP_PORT = "up";
-  /** TenIO built-in UDP convey ID key (matches {@code CoreConstant.KEY_UDP_CONVEY_ID} = "c"). */
-  public static final String TENIO_UDP_CONVEY_ID = "c";
-  /** TenIO built-in UDP message data key (matches {@code CoreConstant.KEY_UDP_MESSAGE_DATA} = "d"). */
+  /** TenIO built-in UDP convey ID key (matches {@code CoreConstant.DEFAULT_KEY_UDP_CONVEY_ID} = "u"). */
+  public static final String TENIO_UDP_CONVEY_ID = "u";
+  /** TenIO built-in UDP message data key (matches {@code CoreConstant.DEFAULT_KEY_UDP_MESSAGE_DATA} = "d"). */
   public static final String TENIO_UDP_MESSAGE_DATA = "d";
 
   /** Room identifier ({@code long}). */
@@ -55,6 +55,8 @@ public final class ProtocolKeys {
 
   /** Authoritative sequence number ({@code long}). */
   public static final String SEQ = "seq";
+  /** Highest client operation examined before this synchronization response ({@code long}). */
+  public static final String ACK_CLIENT_OP_ID = "ack";
   /** Client-generated operation ID ({@code long}). */
   public static final String CLIENT_OP_ID = "cid";
   /** Drawing operation type code ({@code byte}). */

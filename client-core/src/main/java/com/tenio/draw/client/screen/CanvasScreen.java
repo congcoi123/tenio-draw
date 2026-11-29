@@ -39,6 +39,8 @@ import com.tenio.draw.shared.protocol.OpCode;
 import com.tenio.draw.shared.protocol.ProtocolKeys;
 import com.tenio.draw.shared.protocol.WireArray;
 import com.tenio.draw.shared.protocol.WireMap;
+import java.nio.ByteOrder;
+import java.nio.IntBuffer;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -63,6 +65,7 @@ public final class CanvasScreen extends ScreenAdapter implements NetworkClient.C
   private final SpriteBatch canvasBatch;
   private final Pixmap canvasPixmap;
   private final Texture canvasTexture;
+  private final IntBuffer canvasPixelBuffer;
   private final Array<Texture> ownedSwatchTextures = new Array<>();
 
   private final PredictedCanvasController canvasController = new PredictedCanvasController();
@@ -84,6 +87,8 @@ public final class CanvasScreen extends ScreenAdapter implements NetworkClient.C
   private int activeColorIndex = CanvasConfig.DEFAULT_PEN_COLOR_INDEX;
   private int activeBrushSize = CanvasConfig.DEFAULT_BRUSH_SIZE;
   private boolean drawingStroke;
+  private float bulkCooldown;
+  private long pendingBulkOpId;
   private int lastCanvasX;
   private int lastCanvasY;
 
@@ -101,6 +106,7 @@ public final class CanvasScreen extends ScreenAdapter implements NetworkClient.C
         CanvasConfig.CANVAS_WIDTH, CanvasConfig.CANVAS_HEIGHT, Pixmap.Format.RGBA8888);
     this.canvasPixmap.setColor(Color.WHITE);
     this.canvasPixmap.fill();
+    this.canvasPixelBuffer = canvasPixmap.getPixels().order(ByteOrder.BIG_ENDIAN).asIntBuffer();
     this.canvasTexture = new Texture(canvasPixmap);
     this.canvasTexture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
 
@@ -277,7 +283,7 @@ public final class CanvasScreen extends ScreenAdapter implements NetworkClient.C
           long cid = game.getNetworkClient().nextClientOpId();
           DrawingOp clearOp = new DrawingOp(
               0L, cid, game.getNetworkClient().getDisplayName(), OpType.CLEAR_CANVAS, 0, 0, 0, 0, 0, 1);
-          game.getNetworkClient().sendDrawOp(clearOp);
+          sendBulkOperation(clearOp);
         }
       }
     };
@@ -291,7 +297,8 @@ public final class CanvasScreen extends ScreenAdapter implements NetworkClient.C
   private void updateClearButtonAuthorization() {
     String me = game.getNetworkClient().getDisplayName();
     boolean isOwner = me != null && me.equals(ownerName);
-    clearButton.setDisabled(!isOwner);
+    clearButton.setDisabled(!isOwner || !canvasController.isSnapshotReady() || bulkCooldown > 0f
+        || game.getNetworkClient().getStatus() != ConnectionStatus.CONNECTED);
   }
 
   private void rebuildUserListUi() {
@@ -344,7 +351,8 @@ public final class CanvasScreen extends ScreenAdapter implements NetworkClient.C
   }
 
   private void emitStrokeSegment(int x0, int y0, int x1, int y1) {
-    if (!canvasController.isSnapshotReady()) {
+    if (!canvasController.canPredictLocalOp()
+        || game.getNetworkClient().getStatus() != ConnectionStatus.CONNECTED) {
       return;
     }
     OpType type = (activeTool == DrawingTool.ERASER) ? OpType.ERASE_SEGMENT : OpType.STROKE_SEGMENT;
@@ -352,8 +360,9 @@ public final class CanvasScreen extends ScreenAdapter implements NetworkClient.C
     long cid = game.getNetworkClient().nextClientOpId();
     DrawingOp op = new DrawingOp(
         0L, cid, game.getNetworkClient().getDisplayName(), type, x0, y0, x1, y1, color, activeBrushSize);
-    canvasController.predictLocalOp(op);
-    game.getNetworkClient().sendDrawOp(op);
+    if (game.getNetworkClient().sendDrawOp(op)) {
+      canvasController.predictLocalOp(op);
+    }
   }
 
   private void emitFloodFill(int x, int y) {
@@ -364,7 +373,24 @@ public final class CanvasScreen extends ScreenAdapter implements NetworkClient.C
     DrawingOp op = new DrawingOp(
         0L, cid, game.getNetworkClient().getDisplayName(),
         OpType.FLOOD_FILL, x, y, x, y, activeColorIndex, activeBrushSize);
-    game.getNetworkClient().sendDrawOp(op);
+    sendBulkOperation(op);
+  }
+
+  private void sendBulkOperation(DrawingOp operation) {
+    if (!canvasController.isSnapshotReady()
+        || game.getNetworkClient().getStatus() != ConnectionStatus.CONNECTED) {
+      statusToastLabel.setText("Wait for the canvas to finish syncing");
+      return;
+    }
+    if (bulkCooldown > 0f) {
+      statusToastLabel.setText("Please wait before another fill or clear");
+      return;
+    }
+    if (game.getNetworkClient().sendDrawOp(operation)) {
+      pendingBulkOpId = operation.clientOpId();
+      bulkCooldown = CanvasConfig.BULK_OPERATION_COOLDOWN_SECONDS;
+      statusToastLabel.setText("Applying canvas operation...");
+    }
   }
 
   private void updateCanvasViewportRect() {
@@ -399,17 +425,13 @@ public final class CanvasScreen extends ScreenAdapter implements NetworkClient.C
       return;
     }
     byte[] pixels = canvasController.getDisplayBuffer().getPixels();
-    int width = CanvasConfig.CANVAS_WIDTH;
-    int height = CanvasConfig.CANVAS_HEIGHT;
-    for (int y = 0; y < height; y++) {
-      int rowOffset = y * width;
-      for (int x = 0; x < width; x++) {
-        int colorIdx = pixels[rowOffset + x] & 0xFF;
-        int rgba = ColorPalette.isValidIndex(colorIdx)
-            ? ColorPalette.getRgba8888(colorIdx) : ColorPalette.getRgba8888(0);
-        canvasPixmap.drawPixel(x, y, rgba);
-      }
+    canvasPixelBuffer.clear();
+    for (byte pixel : pixels) {
+      int colorIndex = pixel & 0xFF;
+      canvasPixelBuffer.put(ColorPalette.getRgba8888(
+          ColorPalette.isValidIndex(colorIndex) ? colorIndex : CanvasConfig.BACKGROUND_COLOR_INDEX));
     }
+    canvasPixelBuffer.rewind();
     canvasTexture.draw(canvasPixmap, 0, 0);
   }
 
@@ -423,7 +445,12 @@ public final class CanvasScreen extends ScreenAdapter implements NetworkClient.C
   @Override
   public void render(float delta) {
     game.getNetworkClient().update(delta);
+    if (game.getScreen() != this) {
+      return;
+    }
+    bulkCooldown = Math.max(0f, bulkCooldown - delta);
     canvasController.update(delta, fromSeq -> game.getNetworkClient().sendOpSyncRequest(fromSeq));
+    updateClearButtonAuthorization();
     uploadCanvasTextureIfDirty();
 
     Gdx.gl.glClearColor(0.059f, 0.090f, 0.165f, 1f);
@@ -454,9 +481,11 @@ public final class CanvasScreen extends ScreenAdapter implements NetworkClient.C
   public void onStatusChanged(ConnectionStatus status, String detail) {
     connectionLabel.setText(game.getNetworkClient().getTransportBadge());
     if (status == ConnectionStatus.RECONNECTING) {
+      drawingStroke = false;
+      canvasController.reset(game.getNetworkClient().getDisplayName());
       statusToastLabel.setText("Reconnecting... canvas will restore automatically");
     } else if (status == ConnectionStatus.CONNECTED) {
-      statusToastLabel.setText("Synced");
+      statusToastLabel.setText(detail);
     } else if (status == ConnectionStatus.DISCONNECTED) {
       game.openLogin();
     }
@@ -484,7 +513,11 @@ public final class CanvasScreen extends ScreenAdapter implements NetworkClient.C
       case OpCode.SNAPSHOT_END -> {
         if (message.getLong(ProtocolKeys.ROOM_ID) == roomId) {
           boolean ok = canvasController.endSnapshot(
-              message.getLong(ProtocolKeys.SEQ), message.getLong(ProtocolKeys.CRC32));
+              message.getLong(ProtocolKeys.SEQ), message.getLong(ProtocolKeys.CRC32),
+              message.getLong(ProtocolKeys.ACK_CLIENT_OP_ID));
+          if (ok) {
+            pendingBulkOpId = 0L;
+          }
           statusToastLabel.setText(ok ? "Canvas synced" : "Checksum mismatch; requesting resync...");
           if (!ok) {
             game.getNetworkClient().sendOpSyncRequest(0L);
@@ -493,7 +526,7 @@ public final class CanvasScreen extends ScreenAdapter implements NetworkClient.C
       }
       case OpCode.DRAW_OP_BROADCAST, OpCode.CLEAR_CANVAS_BROADCAST -> {
         if (message.getLong(ProtocolKeys.ROOM_ID) == roomId) {
-          canvasController.onAuthoritativeOp(parseDrawingOp(message));
+          receiveAuthoritativeOperation(message);
         }
       }
       case OpCode.OP_SYNC_BATCH -> {
@@ -501,8 +534,14 @@ public final class CanvasScreen extends ScreenAdapter implements NetworkClient.C
           WireArray ops = message.getArray(ProtocolKeys.OPS);
           if (ops != null) {
             for (int i = 0; i < ops.size(); i++) {
-              canvasController.onAuthoritativeOp(parseDrawingOp(ops.getMap(i)));
+              receiveAuthoritativeOperation(ops.getMap(i));
             }
+          }
+          canvasController.onSyncComplete(message.getLong(ProtocolKeys.SEQ),
+              message.getLong(ProtocolKeys.ACK_CLIENT_OP_ID));
+          if (pendingBulkOpId > 0 && message.getLong(ProtocolKeys.ACK_CLIENT_OP_ID) >= pendingBulkOpId) {
+            pendingBulkOpId = 0L;
+            statusToastLabel.setText("Bulk request was not applied; canvas synchronized");
           }
         }
       }
@@ -526,10 +565,23 @@ public final class CanvasScreen extends ScreenAdapter implements NetworkClient.C
               message.getInt(ProtocolKeys.BRUSH_SIZE));
         }
       }
-      case OpCode.ERROR -> statusToastLabel.setText(message.getString(ProtocolKeys.MSG));
+      case OpCode.ERROR -> {
+        pendingBulkOpId = 0L;
+        statusToastLabel.setText(message.getString(ProtocolKeys.MSG));
+      }
       default -> {
         // Handled elsewhere
       }
+    }
+  }
+
+  private void receiveAuthoritativeOperation(WireMap message) {
+    DrawingOp operation = parseDrawingOp(message);
+    canvasController.onAuthoritativeOp(operation);
+    if (pendingBulkOpId > 0 && operation.clientOpId() == pendingBulkOpId
+        && game.getNetworkClient().getDisplayName().equals(operation.author())) {
+      pendingBulkOpId = 0L;
+      statusToastLabel.setText("Canvas synced");
     }
   }
 

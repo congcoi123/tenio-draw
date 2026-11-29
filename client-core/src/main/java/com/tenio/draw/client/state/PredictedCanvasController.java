@@ -28,6 +28,14 @@ public final class PredictedCanvasController {
 
   private static final float GAP_SYNC_TIMEOUT_SECONDS = 0.080f;
   private static final int GAP_SYNC_IMMEDIATE_BUFFER_THRESHOLD = 12;
+  private static final float SYNC_RETRY_SECONDS = 1.0f;
+  private static final float PERIODIC_SYNC_SECONDS = 2.0f;
+  private static final int MAX_PENDING_PREDICTIONS = 256;
+  private static final int MAX_BUFFERED_OPERATIONS = 1024;
+  private static final int MAX_OPERATIONS_PER_UPDATE = 64;
+  private static final int MAX_SNAPSHOT_CHUNKS =
+      (CanvasConfig.MAX_SNAPSHOT_COMPRESSED_BYTES + CanvasConfig.SNAPSHOT_CHUNK_BYTES - 1)
+          / CanvasConfig.SNAPSHOT_CHUNK_BYTES;
 
   private final CanvasBuffer authoritativeBuffer;
   private final CanvasBuffer displayBuffer;
@@ -43,6 +51,11 @@ public final class PredictedCanvasController {
   private boolean dirty;
   private float gapTimer;
   private boolean syncRequestedForGap;
+  private float syncTimer;
+  private boolean displayNeedsRebuild;
+  private long acknowledgedClientOp;
+  private long acknowledgedServerSeq;
+  private int receivedSnapshotBytes;
 
   // Snapshot reassembly state
   private long incomingSnapshotSeq;
@@ -74,22 +87,38 @@ public final class PredictedCanvasController {
     this.gapTimer = 0f;
     this.syncRequestedForGap = false;
     this.snapshotChunkSlots = null;
+    this.syncTimer = 0f;
+    this.displayNeedsRebuild = false;
+    this.acknowledgedClientOp = 0L;
+    this.acknowledgedServerSeq = 0L;
   }
 
   /** Begins receiving a chunked RLE canvas snapshot from the server. */
   public void beginSnapshot(long seq, int totalChunks) {
+    if (seq < lastAppliedSeq || totalChunks < 1 || totalChunks > MAX_SNAPSHOT_CHUNKS) {
+      return;
+    }
     this.incomingSnapshotSeq = seq;
-    this.incomingSnapshotChunks = Math.max(1, totalChunks);
-    this.snapshotChunkSlots = new byte[this.incomingSnapshotChunks][];
+    this.incomingSnapshotChunks = totalChunks;
+    this.snapshotChunkSlots = new byte[totalChunks][];
     this.receivedSnapshotChunks = 0;
+    this.receivedSnapshotBytes = 0;
+    this.snapshotReady = false;
+    this.syncTimer = 0f;
   }
 
   /** Stores a single snapshot chunk. */
   public void addSnapshotChunk(long seq, int chunkIndex, byte[] data) {
-    if (snapshotChunkSlots == null || seq != incomingSnapshotSeq) {
+    if (snapshotChunkSlots == null || seq != incomingSnapshotSeq || data == null
+        || data.length > CanvasConfig.SNAPSHOT_CHUNK_BYTES) {
       return;
     }
     if (chunkIndex >= 0 && chunkIndex < snapshotChunkSlots.length && snapshotChunkSlots[chunkIndex] == null) {
+      if (data.length > CanvasConfig.MAX_SNAPSHOT_COMPRESSED_BYTES - receivedSnapshotBytes) {
+        snapshotChunkSlots = null;
+        return;
+      }
+      receivedSnapshotBytes += data.length;
       snapshotChunkSlots[chunkIndex] = data;
       receivedSnapshotChunks++;
     }
@@ -102,6 +131,18 @@ public final class PredictedCanvasController {
    * @return {@code true} if snapshot decoded and verified cleanly
    */
   public boolean endSnapshot(long seq, long expectedCrc32) {
+    return endSnapshot(seq, expectedCrc32, 0L);
+  }
+
+  /**
+   * Installs a validated snapshot and retires only predictions examined before its capture.
+   *
+   * @param seq authoritative snapshot sequence
+   * @param expectedCrc32 expected checksum of decoded pixels
+   * @param acknowledged highest client operation examined by the server
+   * @return whether the complete snapshot passed size, encoding and checksum validation
+   */
+  public boolean endSnapshot(long seq, long expectedCrc32, long acknowledged) {
     if (snapshotChunkSlots == null || seq != incomingSnapshotSeq || receivedSnapshotChunks != incomingSnapshotChunks) {
       return false;
     }
@@ -113,22 +154,29 @@ public final class PredictedCanvasController {
     }
     snapshotChunkSlots = null;
 
-    byte[] raw = RleCodec.decode(
-        combined.toByteArray(), authoritativeBuffer.getWidth() * authoritativeBuffer.getHeight());
-    authoritativeBuffer.copyFrom(raw);
-    if (authoritativeBuffer.computeCrc32() != expectedCrc32) {
+    byte[] raw;
+    try {
+      raw = RleCodec.decode(combined.toByteArray(),
+          authoritativeBuffer.getWidth() * authoritativeBuffer.getHeight());
+    } catch (IllegalArgumentException exception) {
       return false;
     }
-
+    if (CanvasBuffer.computeCrc32(raw) != expectedCrc32) {
+      return false;
+    }
+    authoritativeBuffer.copyFrom(raw);
     lastAppliedSeq = seq;
     snapshotReady = true;
-    pendingLocalOps.clear();
+    pendingLocalOps.removeIf(op -> op.clientOpId() <= acknowledged);
     interpolator.clear();
-    displayBuffer.copyFrom(authoritativeBuffer);
+    displayNeedsRebuild = true;
+    syncRequestedForGap = false;
+    syncTimer = 0f;
 
     // Drop stale buffered ops <= snapshotSeq and apply any contiguous ops > snapshotSeq.
     reorderBuffer.headMap(seq, true).clear();
     drainContiguousAuthoritativeOps(false);
+    rebuildDisplay();
     dirty = true;
     return true;
   }
@@ -138,8 +186,11 @@ public final class PredictedCanvasController {
    * while tracking it in {@code pendingLocalOps} for server reconciliation.
    */
   public void predictLocalOp(DrawingOp localOp) {
-    if (!snapshotReady) {
+    if (!canPredictLocalOp()) {
       return;
+    }
+    if (displayNeedsRebuild || !interpolator.isIdle()) {
+      rebuildDisplay();
     }
     if (localOp.opType() == OpType.STROKE_SEGMENT || localOp.opType() == OpType.ERASE_SEGMENT) {
       pendingLocalOps.addLast(localOp);
@@ -161,6 +212,13 @@ public final class PredictedCanvasController {
     if (reorderBuffer.containsKey(op.seq())) {
       return; // Already buffered
     }
+    if (reorderBuffer.size() >= MAX_BUFFERED_OPERATIONS) {
+      reorderBuffer.clear();
+      snapshotReady = false;
+      snapshotChunkSlots = null;
+      syncTimer = SYNC_RETRY_SECONDS;
+      return;
+    }
     reorderBuffer.put(op.seq(), op);
 
     if (snapshotReady) {
@@ -175,73 +233,94 @@ public final class PredictedCanvasController {
    * @param syncRequester callback invoked with {@code fromSeq} when a gap requires TCP recovery
    */
   public void update(float delta, LongConsumer syncRequester) {
+    syncTimer += delta;
     if (!snapshotReady) {
+      if (syncTimer >= SYNC_RETRY_SECONDS) {
+        syncTimer = 0f;
+        syncRequester.accept(0L);
+      }
       return;
     }
-    if (interpolator.advance(delta, displayBuffer, rasterizer)) {
+    drainContiguousAuthoritativeOps(true);
+    if (lastAppliedSeq >= acknowledgedServerSeq) {
+      if (pendingLocalOps.removeIf(op -> op.clientOpId() <= acknowledgedClientOp)) {
+        displayNeedsRebuild = true;
+      }
+    }
+    if (displayNeedsRebuild) {
+      rebuildDisplay();
+    } else if (interpolator.advance(delta, displayBuffer, rasterizer)) {
       dirty = true;
+      if (interpolator.isIdle()) {
+        // Partial Bresenham paths are presentation only; finish with exact authoritative pixels.
+        rebuildDisplay();
+      }
     }
 
-    if (!reorderBuffer.isEmpty()) {
-      gapTimer += delta;
-      boolean exceedsBuffer = reorderBuffer.size() >= GAP_SYNC_IMMEDIATE_BUFFER_THRESHOLD;
-      if (!syncRequestedForGap && (gapTimer >= GAP_SYNC_TIMEOUT_SECONDS || exceedsBuffer)) {
-        syncRequestedForGap = true;
-        syncRequester.accept(lastAppliedSeq + 1L);
-      }
-    } else {
-      gapTimer = 0f;
-      syncRequestedForGap = false;
+    boolean gap = !reorderBuffer.isEmpty() && reorderBuffer.firstKey() > lastAppliedSeq + 1L;
+    gapTimer = gap ? gapTimer + delta : 0f;
+    boolean recoverGap = gap && !syncRequestedForGap
+        && (gapTimer >= GAP_SYNC_TIMEOUT_SECONDS
+            || reorderBuffer.size() >= GAP_SYNC_IMMEDIATE_BUFFER_THRESHOLD);
+    if (recoverGap || syncTimer >= (syncRequestedForGap ? SYNC_RETRY_SECONDS : PERIODIC_SYNC_SECONDS)) {
+      syncRequestedForGap = true;
+      syncTimer = 0f;
+      syncRequester.accept(lastAppliedSeq + 1L);
     }
   }
 
-  private void drainContiguousAuthoritativeOps(boolean interpolateRemote) {
-    boolean reconciledRebuildNeeded = false;
+  /**
+   * Records the server's synchronization barrier, including rejected or rate-limited predictions.
+   *
+   * @param serverSeq last authoritative sequence covered by the response
+   * @param clientOpId last local operation examined before that barrier
+   */
+  public void onSyncComplete(long serverSeq, long clientOpId) {
+    acknowledgedServerSeq = serverSeq;
+    acknowledgedClientOp = Math.max(acknowledgedClientOp, clientOpId);
+    syncRequestedForGap = false;
+    syncTimer = 0f;
+  }
 
-    while (!reorderBuffer.isEmpty()) {
+  /** @return whether another local stroke can be tracked safely before acknowledgment */
+  public boolean canPredictLocalOp() {
+    return snapshotReady && pendingLocalOps.size() < MAX_PENDING_PREDICTIONS;
+  }
+
+  private void drainContiguousAuthoritativeOps(boolean interpolateRemote) {
+    int applied = 0;
+    while (!reorderBuffer.isEmpty() && applied < MAX_OPERATIONS_PER_UPDATE) {
       Map.Entry<Long, DrawingOp> first = reorderBuffer.firstEntry();
       if (first.getKey() != lastAppliedSeq + 1L) {
         break;
       }
       reorderBuffer.pollFirstEntry();
       DrawingOp op = first.getValue();
-      lastAppliedSeq = op.seq();
-      gapTimer = 0f;
-      syncRequestedForGap = false;
-
-      // Apply to authoritative buffer in exact server seq order.
       rasterizer.apply(authoritativeBuffer, op);
-
+      lastAppliedSeq = op.seq();
+      applied++;
       boolean isLocal = localUser != null && localUser.equals(op.author());
-      if (isLocal && !pendingLocalOps.isEmpty()
-          && pendingLocalOps.peekFirst().clientOpId() == op.clientOpId()) {
-        // Exact prediction match — no visual rebuild needed!
-        pendingLocalOps.pollFirst();
-      } else if (isLocal && removeMatchingPending(op.clientOpId())) {
-        reconciledRebuildNeeded = true;
+      if (isLocal) {
+        removeMatchingPending(op.clientOpId());
+      }
+      boolean stroke = op.opType() == OpType.STROKE_SEGMENT || op.opType() == OpType.ERASE_SEGMENT;
+      if (interpolateRemote && !isLocal && pendingLocalOps.isEmpty() && stroke && !displayNeedsRebuild) {
+        interpolator.enqueue(op);
       } else {
-        // Remote op (or non-predicted local flood fill / clear).
-        if (!pendingLocalOps.isEmpty() || op.opType() == OpType.FLOOD_FILL
-            || op.opType() == OpType.CLEAR_CANVAS) {
-          reconciledRebuildNeeded = true;
-        } else if (interpolateRemote
-            && (op.opType() == OpType.STROKE_SEGMENT || op.opType() == OpType.ERASE_SEGMENT)) {
-          interpolator.enqueue(op);
-        } else {
-          rasterizer.apply(displayBuffer, op);
-          dirty = true;
-        }
+        // Acknowledgments, fills and clears must reconcile against exactly the same server ordering.
+        displayNeedsRebuild = true;
       }
     }
+  }
 
-    if (reconciledRebuildNeeded) {
-      interpolator.clear();
-      displayBuffer.copyFrom(authoritativeBuffer);
-      for (DrawingOp pending : pendingLocalOps) {
-        rasterizer.apply(displayBuffer, pending);
-      }
-      dirty = true;
+  private void rebuildDisplay() {
+    interpolator.clear();
+    displayBuffer.copyFrom(authoritativeBuffer);
+    for (DrawingOp pending : pendingLocalOps) {
+      rasterizer.apply(displayBuffer, pending);
     }
+    displayNeedsRebuild = false;
+    dirty = true;
   }
 
   private boolean removeMatchingPending(long clientOpId) {

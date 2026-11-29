@@ -233,6 +233,9 @@ public final class LobbyScreen extends ScreenAdapter implements NetworkClient.Cl
   @Override
   public void render(float delta) {
     game.getNetworkClient().update(delta);
+    if (game.getScreen() != this) {
+      return;
+    }
     Gdx.gl.glClearColor(0.059f, 0.090f, 0.165f, 1f);
     Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
     stage.act(delta);

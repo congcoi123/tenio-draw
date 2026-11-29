@@ -15,6 +15,10 @@
 
     <dependencies>
         <dependency>
+            <groupId>io.github.congcoi123</groupId>
+            <artifactId>tenio-client</artifactId>
+        </dependency>
+        <dependency>
             <groupId>com.tenio.draw</groupId>
             <artifactId>tenio-draw-client-core</artifactId>
         </dependency>
@@ -26,11 +30,6 @@
             <groupId>com.badlogicgames.gdx</groupId>
             <artifactId>gdx-platform</artifactId>
             <classifier>natives-desktop</classifier>
-        </dependency>
-        <dependency>
-            <groupId>org.junit.jupiter</groupId>
-            <artifactId>junit-jupiter</artifactId>
-            <scope>test</scope>
         </dependency>
     </dependencies>
 
@@ -49,7 +48,8 @@
                         <configuration>
                             <finalName>tenio-draw-desktop</finalName>
                             <transformers>
-                                <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
+                                <transformer
+                                        implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
                                     <mainClass>com.tenio.draw.desktop.DesktopLauncher</mainClass>
                                 </transformer>
                             </transformers>

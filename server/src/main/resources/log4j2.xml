@@ -8,18 +8,18 @@
     <Loggers>
         <!-- Silence 3rd party frameworks -->
         <Logger name="io.netty" level="warn" additivity="false">
-            <AppenderRef ref="AsyncFile"/>
+            <AppenderRef ref="Console"/>
         </Logger>
 
         <Logger name="org.eclipse.jetty" level="warn" additivity="false">
-            <AppenderRef ref="AsyncFile"/>
+            <AppenderRef ref="Console"/>
         </Logger>
 
         <Logger name="org.hibernate" level="warn" additivity="false">
-            <AppenderRef ref="AsyncFile"/>
+            <AppenderRef ref="Console"/>
         </Logger>
         
-        <Root level="DEBUG">
+        <Root level="INFO">
             <AppenderRef ref="Console"/>
         </Root>
     </Loggers>

@@ -8,15 +8,23 @@ import java.util.Optional;
  */
 public interface RoomRepository {
 
-  /** Inserts or updates a room record. */
-  void save(PersistedRoom room);
+    /**
+     * Inserts or updates a room record.
+     */
+    void save(PersistedRoom room);
 
-  /** Finds a room by its unique ID. */
-  Optional<PersistedRoom> findById(long roomId);
+    /**
+     * Finds a room by its unique ID.
+     */
+    Optional<PersistedRoom> findById(long roomId);
 
-  /** Loads all persisted rooms ordered by creation timestamp. */
-  List<PersistedRoom> findAll();
+    /**
+     * Loads all persisted rooms ordered by creation timestamp.
+     */
+    List<PersistedRoom> findAll();
 
-  /** Deletes a room by its unique ID. */
-  void deleteById(long roomId);
+    /**
+     * Deletes a room by its unique ID.
+     */
+    void deleteById(long roomId);
 }
