@@ -4,41 +4,80 @@ A collaborative drawing app powered by **TenIO Core 1.1.0**, the **TenIO Java Cl
 
 ## Build and run
 
-Use **Java 21** and **Maven 3.9+**. Maven downloads **TenIO Core 1.1.0** and **TenIO Java Client SDK 1.0.0** from Maven Central; no SDK checkout or local SDK build is required.
+Use **JDK 21** and **Maven 3.9+**. Maven resolves **TenIO Core 1.1.0** and **TenIO Java Client SDK 1.0.0** from Maven Central. The published SDK JAR is a dependency of the clients.
+
+Run commands below from the **TenIO Draw repository root**:
 
 ```sh
-# In tenio-draw, using JDK 21:
 mvn clean install
 ```
 
-Start the server from the Draw directory:
+### Run in IntelliJ IDEA
+
+Open the root `pom.xml` as a Maven project and reload Maven dependencies. Set **Project SDK**, **Maven Runner JRE**, and each application run configuration to **JDK 21**.
+
+Open **Run → Edit Configurations → + → Application** and create these configurations:
+
+| Configuration | Main class | Use classpath of module |
+| --- | --- | --- |
+| Draw Server | `com.tenio.draw.server.DrawServerApplication` | Module from `server/pom.xml` (`tenio-draw-server`) |
+| Draw Desktop | `com.tenio.draw.desktop.DesktopLauncher` | Module from `client-desktop/pom.xml` (`tenio-draw-client-desktop`) |
+| Build Web | `com.tenio.draw.web.WebBuildTool` | Module from `client-web/pom.xml` (`tenio-draw-client-web`) |
+
+For each configuration, set **Working directory** to the TenIO Draw repository root, for example `C:\Users\x\Documents\GitHub\tenio-draw`. Use `$PROJECT_DIR$` when this repository is the IntelliJ project root. Keep **Build** enabled under **Before launch**.
+
+**Draw Server:** leave **Program arguments** empty to load the bundled `configuration.draw.xml`. To use an external configuration, enter `server/src/main/resources/configuration.draw.xml` as the first program argument; quote paths containing spaces. Run one server and wait for the `DRAW SERVER READY` log before connecting clients.
+
+**Draw Desktop:** leave **Program arguments** empty. On macOS, add `-XstartOnFirstThread` under **VM options**. Start the client and connect to `localhost:8032`; the SDK registers UDP on port `20004` after login.
+
+### Run multiple desktop clients in IntelliJ
+
+1. Edit the **Draw Desktop** configuration.
+2. Open **Modify options** and enable **Allow multiple instances**.
+3. Apply the settings and run **Draw Desktop** again for each additional window. Each instance runs in its own JVM.
+4. Log in with a different display name in each window, such as `Alice` and `Bob`.
+5. Create a room in the first window and join that room from the others.
+
+See IntelliJ's [Application configuration reference](https://www.jetbrains.com/help/idea/run-debug-configuration-java-application.html) for the run options.
+
+Keep multiple instances disabled for **Draw Server** with the default configuration: another server would compete for the same ports and H2 database file. To distinguish client run tabs, duplicate the desktop configuration and name the copies `Draw Desktop — Alice` and `Draw Desktop — Bob`.
+
+### Build and open the web client
+
+In IntelliJ, run the **Build Web** configuration listed above. It compiles the browser entry point `com.tenio.draw.web.WebLauncher` into JavaScript. **Run `WebBuildTool` on the JVM; `WebLauncher` runs in the browser.** Running `WebLauncher` as a Java application causes `UnsatisfiedLinkError: Window.current()`.
+
+Alternatively, after `mvn clean install`, build the browser bundle from the repository root:
+
+```sh
+mvn -pl client-web compile exec:java -Dexec.mainClass=com.tenio.draw.web.WebBuildTool
+```
+
+With no build-tool arguments, the generated site is written to `client-web/target/webapp/webapp/`, containing `index.html`, `app.js`, and assets. Rebuild the bundle after changing client code.
+
+Start the Draw server separately. In a terminal at the repository root, serve the generated site:
+
+```sh
+python -m http.server 8080 --directory client-web/target/webapp/webapp
+```
+
+On Windows, `py` can replace `python` if the Python launcher is installed. Leave this command running, open **http://localhost:8080**, and connect to **localhost:8033**. Port `8080` serves the web files; port `8033` is the Draw server's WebSocket connection. Build Web generates files; it does not start the Draw server or an HTTP server.
+
+Use separate tabs/windows and unique display names for additional browser clients. Desktop and web clients can join the same room. HTTPS pages use WSS and need a matching TLS-enabled server or proxy. The browser adapter uses native WebSocket networking and the SDK Zero codec.
+
+### Run packaged server and desktop clients
+
+After `mvn clean install`:
 
 ```sh
 java -jar server/target/tenio-draw-server.jar
+java -jar client-desktop/target/tenio-draw-desktop.jar
 ```
 
-Without arguments, the server loads the bundled `configuration.draw.xml` belonging to TenIO Draw, independently of its working directory. To use an edited external file instead:
+Run these in separate terminals. Add `-XstartOnFirstThread` before `-jar` for the desktop client on macOS. The server defaults to its bundled Draw XML independently of the working directory. To supply an external XML:
 
 ```sh
 java -jar server/target/tenio-draw-server.jar server/src/main/resources/configuration.draw.xml
 ```
-
-Start one desktop process per participant:
-
-```sh
-java -jar client-desktop/target/tenio-draw-desktop.jar
-```
-
-On macOS, add `-XstartOnFirstThread` before `-jar`. Connect to `localhost:8032`; the optional UDP channel uses port `20004` and is registered by the SDK after login.
-
-For the browser client, build and serve the bundle after installing the modules:
-
-```sh
-mvn -pl client-web compile exec:java -Dexec.mainClass=com.tenio.draw.web.WebBuildTool
-python3 -m http.server 8080 -d client-web/target/webapp/webapp
-```
-
-Open `http://localhost:8080` and connect to `localhost:8033`. HTTPS pages use WSS and need a matching TLS-enabled server or proxy. Browser networking uses TeaVM's native WebSocket API; the Java socket SDK is used by the desktop adapter.
 
 ## Commands and room ordering
 
