@@ -12,16 +12,18 @@ import java.util.Objects;
  * @param online     {@code true} if actively connected; {@code false} if temporarily disconnected
  */
 public record UserPresence(
-    String name,
-    DrawingTool tool,
-    int colorIndex,
-    int brushSize,
-    boolean online
+        String name,
+        DrawingTool tool,
+        int colorIndex,
+        int brushSize,
+        boolean online
 ) {
 
-  /** Validates required non-null fields. */
-  public UserPresence {
-    Objects.requireNonNull(name, "name must not be null");
-    Objects.requireNonNull(tool, "tool must not be null");
-  }
+    /**
+     * Validates required non-null fields.
+     */
+    public UserPresence {
+        Objects.requireNonNull(name, "name must not be null");
+        Objects.requireNonNull(tool, "tool must not be null");
+    }
 }

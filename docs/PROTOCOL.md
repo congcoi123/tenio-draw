@@ -1,6 +1,6 @@
 # Wire Protocol Specification
 
-All Desktop (TCP/UDP) and Web (WebSocket) clients share a single binary application protocol encoded as TenIO `ZeroMap` (`DataType.ZERO = 0`). Desktop uses the official SDK codec; browsers use the portable `WireCodec`. The SDK writes the command `op` as a short; browser requests and server replies use a byte. `DrawClientCommandPolicy` accepts either request representation.
+All Desktop (TCP/UDP) and Web (WebSocket) clients share a single binary application protocol encoded as TenIO `ZeroMap` (`DataType.ZERO = 0`). Desktop and browser clients both use SDK data classes and Zero serialization. The browser adapter encodes and decodes unprefixed WebSocket packets using the SDK `ZeroCodec` and a single Zero packet-header byte; it does not use the SDK socket transport. The SDK writes the command `op` as a short; browser requests and server replies use a byte. `DrawClientCommandPolicy` accepts either request representation.
 
 ## 1. Transport Framing
 

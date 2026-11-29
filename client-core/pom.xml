@@ -15,6 +15,10 @@
 
     <dependencies>
         <dependency>
+            <groupId>io.github.congcoi123</groupId>
+            <artifactId>tenio-client</artifactId>
+        </dependency>
+        <dependency>
             <groupId>com.tenio.draw</groupId>
             <artifactId>tenio-draw-shared</artifactId>
         </dependency>

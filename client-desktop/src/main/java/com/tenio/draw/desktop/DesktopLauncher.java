@@ -9,17 +9,17 @@ import com.tenio.draw.client.DrawGame;
  */
 public final class DesktopLauncher {
 
-  private DesktopLauncher() {
-  }
+    private DesktopLauncher() {
+    }
 
-  public static void main(String[] args) {
-    Lwjgl3ApplicationConfiguration config = new Lwjgl3ApplicationConfiguration();
-    config.setTitle("TenIO Collaborative Draw (Desktop)");
-    config.setWindowedMode(1280, 720);
-    config.setWindowSizeLimits(960, 540, -1, -1);
-    config.useVsync(true);
-    config.setForegroundFPS(60);
+    public static void main(String[] args) {
+        Lwjgl3ApplicationConfiguration config = new Lwjgl3ApplicationConfiguration();
+        config.setTitle("TenIO Collaborative Draw (Desktop)");
+        config.setWindowedMode(1280, 720);
+        config.setWindowSizeLimits(960, 540, -1, -1);
+        config.useVsync(true);
+        config.setForegroundFPS(60);
 
-    new Lwjgl3Application(new DrawGame(new DesktopNetworkTransport()), config);
-  }
+        new Lwjgl3Application(new DrawGame(new DesktopNetworkTransport()), config);
+    }
 }

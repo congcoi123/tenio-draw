@@ -12,15 +12,17 @@ import java.util.Objects;
  * @param passwordProtected {@code true} if joining requires a password
  */
 public record RoomSummary(
-    long id,
-    String name,
-    int playerCount,
-    int maxPlayers,
-    boolean passwordProtected
+        long id,
+        String name,
+        int playerCount,
+        int maxPlayers,
+        boolean passwordProtected
 ) {
 
-  /** Validates non-null room name. */
-  public RoomSummary {
-    Objects.requireNonNull(name, "name must not be null");
-  }
+    /**
+     * Validates non-null room name.
+     */
+    public RoomSummary {
+        Objects.requireNonNull(name, "name must not be null");
+    }
 }

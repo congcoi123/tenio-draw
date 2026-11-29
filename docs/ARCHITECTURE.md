@@ -2,7 +2,7 @@
 
 ## Framework integration
 
-TenIO Core 1.1.0 owns networking, authenticated command routing, token-bucket command limits and keyed command execution. The desktop adapter uses `io.github.congcoi123:tenio-client:1.0.0` for TCP/UDP framing, bounded asynchronous writes and event dispatch. The browser adapter uses TeaVM's WebSocket API with the same application protocol.
+TenIO Core 1.1.0 owns networking, authenticated command routing, token-bucket command limits and keyed command execution. The desktop adapter uses `io.github.congcoi123:tenio-client:1.0.0` for TCP/UDP framing, bounded asynchronous writes and event dispatch. The browser adapter uses TeaVM's WebSocket API and the SDK `ZeroCodec` for Draw's uncompressed Zero payloads. Both adapters pass SDK `DataMap` and `DataArray` directly to shared client code. The server continues to use Common's wire-compatible `ZeroMap` and `ZeroArray`. No extra data-container mapping or application serializer is maintained.
 
 `DrawClientCommandPolicy` resolves the `op` field as a byte (browser) or short (SDK `sendCommand`). Each operation has a named `@ClientCommand` class. `AbstractDrawCommand` rejects stale room intent and handles malformed application payloads. `RoomCommandService` owns discovery and membership; `CanvasCommandService` owns validation, commit and publication of drawing operations.
 

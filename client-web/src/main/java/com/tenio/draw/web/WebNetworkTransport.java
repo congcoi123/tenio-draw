@@ -1,12 +1,14 @@
 package com.tenio.draw.web;
 
+import com.tenio.client.codec.WireFormat;
+import com.tenio.client.codec.ZeroCodec;
+import com.tenio.client.data.DataMap;
 import com.tenio.draw.client.net.NetworkTransport;
 import com.tenio.draw.client.net.TransportListener;
-import com.tenio.draw.shared.protocol.WireCodec;
-import com.tenio.draw.shared.protocol.WireMap;
 import org.teavm.jso.browser.Window;
 import org.teavm.jso.typedarrays.Int8Array;
 import org.teavm.jso.websocket.WebSocket;
+import java.io.IOException;
 
 /** Browser-native WebSocket adapter sharing Draw's command protocol with the Java SDK. */
 public final class WebNetworkTransport implements NetworkTransport {
@@ -14,7 +16,11 @@ public final class WebNetworkTransport implements NetworkTransport {
   public static final int DEFAULT_WS_PORT = 8033;
   private static final int OPEN_STATE = 1;
   private static final int MAX_BUFFERED_BYTES = 2 * 1024 * 1024;
+  private static final int MAX_PAYLOAD_BYTES = 4 * 1024 * 1024;
+  private static final int PACKET_HEADER_BYTES = 1;
 
+  // Draw uses Zero only; avoid bringing JVM-only MessagePack internals into the browser bundle.
+  private final ZeroCodec codec = new ZeroCodec(MAX_PAYLOAD_BYTES);
   private WebSocket socket;
 
   @Override
@@ -36,12 +42,20 @@ public final class WebNetworkTransport implements NetworkTransport {
       }
       try {
         Int8Array view = Int8Array.create(event.getDataAsArray());
-        byte[] bytes = new byte[view.getLength()];
-        for (int i = 0; i < bytes.length; i++) {
-          bytes[i] = view.get(i);
+        int payloadSize = view.getLength() - PACKET_HEADER_BYTES;
+        if (payloadSize <= 0 || payloadSize > MAX_PAYLOAD_BYTES || view.get(0) != WireFormat.ZERO.getValue()) {
+          throw new IOException("Expected a bounded uncompressed Zero WebSocket packet");
         }
-        listener.onMessage(WireCodec.decodeUnprefixedPacket(bytes), false);
-      } catch (RuntimeException exception) {
+        byte[] payload = new byte[payloadSize];
+        for (int i = 0; i < payloadSize; i++) {
+          payload[i] = view.get(i + PACKET_HEADER_BYTES);
+        }
+        Object data = codec.decode(payload);
+        if (!(data instanceof DataMap message)) {
+          throw new IOException("Expected a drawing message map");
+        }
+        listener.onMessage(message, false);
+      } catch (IOException | RuntimeException exception) {
         listener.onError("WebSocket decode error: " + exception.getMessage());
       }
     });
@@ -59,16 +73,22 @@ public final class WebNetworkTransport implements NetworkTransport {
   }
 
   @Override
-  public boolean sendReliable(WireMap message) {
+  public boolean sendReliable(DataMap message) {
     WebSocket connection = socket;
     if (connection == null || connection.getReadyState() != OPEN_STATE
         || connection.getBufferedAmount() > MAX_BUFFERED_BYTES) {
       return false;
     }
-    byte[] encoded = WireCodec.encodePacket(message, false);
-    Int8Array array = Int8Array.create(encoded.length);
+    byte[] encoded;
+    try {
+      encoded = codec.encode(message);
+    } catch (IOException exception) {
+      throw new IllegalArgumentException("Invalid drawing message", exception);
+    }
+    Int8Array array = Int8Array.create(encoded.length + PACKET_HEADER_BYTES);
+    array.set(0, (byte) WireFormat.ZERO.getValue());
     for (int i = 0; i < encoded.length; i++) {
-      array.set(i, encoded[i]);
+      array.set(i + PACKET_HEADER_BYTES, encoded[i]);
     }
     connection.send(array.getBuffer());
     return true;

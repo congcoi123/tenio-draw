@@ -6,7 +6,7 @@ All 5 application modules (`shared`, `server`, `client-core`, `client-desktop`, 
 
 | Module | Verification | Result |
 |---|---|---|
-| `tenio-draw-shared` | Checkstyle + 8 JUnit 5 tests (`CanvasRasterizerTest`, `RleCodecTest`, `WireCodecInteropTest` byte-for-byte against `tenio-common` `ZeroUtility` & `tenio-core` `BinaryPacketEncoderImpl`/`DecoderImpl`) | **PASS (8/8)** |
+| `tenio-draw-shared` | Checkstyle + 8 JUnit 5 tests (`CanvasRasterizerTest`, `RleCodecTest`, SDK codec interoperability tests byte-for-byte against `tenio-common` `ZeroUtility` & `tenio-core` `BinaryPacketEncoderImpl`/`DecoderImpl`) | **PASS (8/8)** |
 | `tenio-draw-server` | Checkstyle + 5 JUnit 5 tests (`PasswordHasherTest`, `RoomCanvasStateConcurrencyTest` [16 concurrent writers], `PersistenceRepositoryTest` [H2 migrations + snapshot restore], `DrawServerIntegrationTest` [live TCP + UDP + WebSocket + Packet Loss + Room Isolation + Owner Auth + Reconnect]) + Shaded JAR (`36 MB`) | **PASS (5/5)** |
 | `tenio-draw-client-core` | Checkstyle + `PredictedCanvasControllerTest` (client prediction, out-of-order UDP reorder buffer, duplicate drop, TCP `OP_SYNC_REQ` recovery, reconciliation) | **PASS (1/1)** |
 | `tenio-draw-client-desktop` | Checkstyle + LWJGL3 compilation + Shaded Desktop JAR (`13 MB`) | **PASS** |

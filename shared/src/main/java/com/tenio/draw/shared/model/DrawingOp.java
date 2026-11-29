@@ -17,27 +17,30 @@ import java.util.Objects;
  * @param brushSize  brush diameter in logical pixels {@code [MIN_BRUSH_SIZE, MAX_BRUSH_SIZE]}
  */
 public record DrawingOp(
-    long seq,
-    long clientOpId,
-    String author,
-    OpType opType,
-    int x0,
-    int y0,
-    int x1,
-    int y1,
-    int colorIndex,
-    int brushSize
+        long seq,
+        long clientOpId,
+        String author,
+        OpType opType,
+        int x0,
+        int y0,
+        int x1,
+        int y1,
+        int colorIndex,
+        int brushSize
 ) {
 
-  /** Validates non-null required fields. */
-  public DrawingOp {
-    Objects.requireNonNull(author, "author must not be null");
-    Objects.requireNonNull(opType, "opType must not be null");
-  }
+    /**
+     * Validates non-null required fields.
+     */
+    public DrawingOp {
+        Objects.requireNonNull(author, "author must not be null");
+        Objects.requireNonNull(opType, "opType must not be null");
+    }
 
-  /** Returns a copy of this operation with an authoritative server sequence number. */
-  public DrawingOp withSeq(long assignedSeq) {
-    return new DrawingOp(
-        assignedSeq, clientOpId, author, opType, x0, y0, x1, y1, colorIndex, brushSize);
-  }
+    /**
+     * Returns a copy of this operation with an authoritative server sequence number.
+     */
+    public DrawingOp withSeq(long assignedSeq) {
+        return new DrawingOp(assignedSeq, clientOpId, author, opType, x0, y0, x1, y1, colorIndex, brushSize);
+    }
 }

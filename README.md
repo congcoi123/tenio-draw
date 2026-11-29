@@ -65,6 +65,8 @@ Room-ID validation is declared explicitly by room-dependent commands through `re
 
 INFO logs record player login/disconnection/reconnection, room creation/join/leave, rejected room joins, and successful canvas fill/clear operations. Canvas action logs include the player, room and committed sequence. Passwords, authentication tokens, drawing payloads, individual pen segments, heartbeats and routine synchronization polls are not logged at INFO.
 
+Client code uses the SDK's `DataMap` and `DataArray` directly. Desktop networking uses `TenioClient`; the browser WebSocket adapter uses the SDK `ZeroCodec` with Zero payloads. There are no application-owned wire containers, serializers, or SDK conversion wrappers. Shared canvas/model code remains independent of the SDK.
+
 ## Prediction and synchronization
 
 - A pen or eraser segment is predicted only after the transport accepts it locally. SDK and browser sends report backpressure; queued requests are never discarded to make space for newer requests.
@@ -82,7 +84,7 @@ The canvas renders underneath the Scene2D UI. Clear confirmation stays visible a
 
 | Module | Responsibility |
 | --- | --- |
-| `shared` | Portable protocol containers, indexed canvas, deterministic rasterizer and RLE codec |
+| `shared` | Protocol constants, indexed canvas, deterministic rasterizer and RLE codec |
 | `server` | Core command handlers, authentication, room/canvas services and persistence |
 | `client-core` | LibGDX screens, bounded event pump, prediction and reconciliation |
 | `client-desktop` | LWJGL3 launcher and official SDK adapter |
