@@ -2,6 +2,28 @@
 
 A collaborative drawing app powered by **TenIO Core 1.1.0**, the **TenIO Java Client SDK 1.0.0** and **LibGDX 1.14.2**. Draw together from the desktop client or a browser, with shared rooms, pen/eraser tools, bucket fill, owner-controlled clearing and H2 persistence.
 
+## Demo
+
+![TenIO Draw demo: collaborative drawing across desktop and browser clients](docs/tenio_draw_demo_20261129.gif)
+
+[Watch the demo on YouTube](https://youtu.be/_4BLv9Fzpa4)
+
+The demo brings desktop and browser clients into shared drawing rooms, with real-time canvas synchronization, local stroke prediction, reconciliation and token-based reconnection. Desktop networking uses the official Java SDK over TCP/UDP; the TeaVM browser client uses native WebSocket networking with the SDK's Zero codec.
+
+## TenIO projects
+
+TenIO Draw is a practical application of the TenIO framework and its Java client SDK. Explore the source, framework modules and runnable examples:
+
+| Project | Description |
+| --- | --- |
+| [TenIO Draw](https://github.com/tengames/tenio-draw) | This collaborative drawing demo: authoritative Java server, LibGDX desktop client and TeaVM browser client. |
+| [TenIO](https://github.com/congcoi123/tenio) | Main framework repository and entry point for the TenIO ecosystem. |
+| [TenIO Core](https://github.com/congcoi123/tenio-core) | Multiplayer server runtime: networking, players, rooms, events, client commands, scheduling and profiles. Draw uses version **1.1.0**. |
+| [TenIO Common](https://github.com/congcoi123/tenio-common) | Shared framework utilities and data serialization, including Zero and MessagePack containers. |
+| [TenIO Engine](https://github.com/congcoi123/tenio-engine) | Game development utilities, including entity/component systems, state machines and steering behaviors. |
+| [TenIO Java Client SDK](https://github.com/congcoi123/tenio-java-client-sdk) | Standalone Java client SDK with manually registered event listeners, data containers and networking. Draw uses version **1.0.0**. The repository also includes client tools. |
+| [TenIO Examples](https://github.com/congcoi123/tenio-examples) | Runnable examples covering transports, server events, client commands, profiles and framework integration. |
+
 ## Build and run
 
 Use **JDK 21** and **Maven 3.9+**. Maven resolves **TenIO Core 1.1.0** and **TenIO Java Client SDK 1.0.0** from Maven Central. The published SDK JAR is a dependency of the clients.
