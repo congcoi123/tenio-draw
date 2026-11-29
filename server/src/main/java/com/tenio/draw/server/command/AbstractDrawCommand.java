@@ -1,9 +1,7 @@
 package com.tenio.draw.server.command;
 
 import com.tenio.common.data.zero.ZeroMap;
-import com.tenio.core.bootstrap.annotation.ClientCommand;
 import com.tenio.core.command.client.AbstractClientCommandHandler;
-import com.tenio.core.command.client.ExecutionMode;
 import com.tenio.core.entity.Player;
 import com.tenio.draw.server.service.ProtocolMapper;
 import com.tenio.draw.shared.protocol.ErrorCode;
@@ -14,12 +12,10 @@ import com.tenio.draw.shared.protocol.ProtocolKeys;
  */
 public abstract class AbstractDrawCommand extends AbstractClientCommandHandler<Player, ZeroMap> {
 
-    private final boolean roomCommand = getClass().getAnnotation(ClientCommand.class).execution() == ExecutionMode.ROOM;
-
     @Override
     public final void execute(Player player, ZeroMap message) {
         try {
-            if ((roomCommand || requiresCurrentRoom()) && message.containsKey(ProtocolKeys.ROOM_ID)
+            if (requiresCurrentRoom() && message.containsKey(ProtocolKeys.ROOM_ID)
                     && player.getCurrentRoom().map(room -> room.getId() != message.getLong(ProtocolKeys.ROOM_ID))
                     .orElse(true)) {
                 return;

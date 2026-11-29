@@ -54,7 +54,8 @@ public final class DatagramAccessHandler extends AbstractHandler
     }
 
     @Override
-    public void onAccessDatagramChannelRequestValidationResult(Player player, int udpConv, AccessDatagramChannelResult result) {
+    public void onAccessDatagramChannelRequestValidationResult(Player player, int udpConv,
+            AccessDatagramChannelResult result) {
         if (result == AccessDatagramChannelResult.SUCCESS && player != null) {
             ZeroMap parcel = map()
                     .putByte(ProtocolKeys.OP, OpCode.UDP_READY)

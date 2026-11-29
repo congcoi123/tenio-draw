@@ -128,7 +128,8 @@ public final class DatabaseManager implements AutoCloseable {
                     }
                 }
             }
-            try (PreparedStatement ps = conn.prepareStatement("INSERT INTO schema_version (version, script, applied_at) VALUES (?, ?, ?)")) {
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "INSERT INTO schema_version (version, script, applied_at) VALUES (?, ?, ?)")) {
                 ps.setInt(1, version);
                 ps.setString(2, scriptName);
                 ps.setLong(3, System.currentTimeMillis());

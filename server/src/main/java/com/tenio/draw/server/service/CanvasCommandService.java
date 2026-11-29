@@ -117,7 +117,8 @@ public final class CanvasCommandService extends AbstractHandler {
             return;
         }
 
-        DrawingOp incoming = new DrawingOp(0L, clientOpId, player.getIdentity(), opType, x0, y0, x1, y1, color, brushSize);
+        DrawingOp incoming = new DrawingOp(0L, clientOpId, player.getIdentity(), opType, x0, y0, x1, y1, color,
+                brushSize);
         Optional<DrawingOp> committedOpt = room.getCanvasState().applyOperation(incoming);
         if (committedOpt.isEmpty()) {
             return; // Duplicate clientOpId ignored safely
@@ -128,6 +129,10 @@ public final class CanvasCommandService extends AbstractHandler {
 
         // Desktop receives high-frequency drawing updates over UDP; Web receives via WebSocket.
         if (opType == OpType.FLOOD_FILL) {
+            if (isInfoEnabled()) {
+                info("CANVAS FILL", buildgen("player=", player.getIdentity(), " room=", room.getId(),
+                        " seq=", committedOpt.get().seq(), " color=", color, " x=", x0, " y=", y0));
+            }
             response().setContent(broadcast).setRecipientPlayers(recipients).write();
         } else {
             response().setContent(broadcast).setRecipientPlayers(recipients).prioritizedUdp().write();
@@ -150,8 +155,14 @@ public final class CanvasCommandService extends AbstractHandler {
             return;
         }
 
+        if (isInfoEnabled()) {
+            info("CANVAS CLEAR", buildgen("player=", player.getIdentity(), " room=", room.getId(),
+                    " seq=", committedOpt.get().seq()));
+        }
+
         // Clear canvas is a critical state transition: always send reliably over TCP / WebSocket.
-        ZeroMap broadcast = ProtocolMapper.toDrawingOpMap(OpCode.CLEAR_CANVAS_BROADCAST, room.getId(), committedOpt.get());
+        ZeroMap broadcast = ProtocolMapper.toDrawingOpMap(OpCode.CLEAR_CANVAS_BROADCAST, room.getId(),
+                committedOpt.get());
         response().setContent(broadcast).setRecipientPlayers(room.getSnapshotPlayersList()).write();
 
         if (context.getPersistenceWorker() != null) {

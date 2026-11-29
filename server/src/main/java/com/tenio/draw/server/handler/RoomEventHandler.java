@@ -39,6 +39,10 @@ public final class RoomEventHandler extends AbstractHandler
     @Override
     public void onPlayerJoinedRoomResult(Player player, Room room, PlayerJoinedRoomResult result) {
         if (result != PlayerJoinedRoomResult.SUCCESS) {
+            if (isInfoEnabled()) {
+                info("ROOM JOIN REJECTED", buildgen("player=", player.getIdentity(),
+                        " room=", room == null ? null : room.getId(), " reason=", result));
+            }
             String errCode = switch (result) {
                 case INVALID_CREDENTIALS -> ErrorCode.INVALID_PASSWORD;
                 case ROOM_IS_FULL -> ErrorCode.ROOM_FULL;
@@ -57,6 +61,10 @@ public final class RoomEventHandler extends AbstractHandler
             return;
         }
 
+        if (isInfoEnabled()) {
+            info("ROOM JOIN", buildgen("player=", player.getIdentity(), " room=", drawingRoom.getId(),
+                    " players=", drawingRoom.getSnapshotPlayerCount()));
+        }
         ZeroMap joinRes = map()
                 .putByte(ProtocolKeys.OP, OpCode.ROOM_JOIN_RES)
                 .putBoolean(ProtocolKeys.OK, true)
@@ -70,7 +78,8 @@ public final class RoomEventHandler extends AbstractHandler
         response().setContent(joinRes).setRecipientPlayer(player).write();
 
         // Broadcast updated user list to everyone in the room.
-        ZeroMap usersSync = ProtocolMapper.toUsersSync(drawingRoom.getId(), drawingRoom.getOwnerIdentity(), drawingRoom.getUserPresences());
+        ZeroMap usersSync = ProtocolMapper.toUsersSync(drawingRoom.getId(), drawingRoom.getOwnerIdentity(),
+                drawingRoom.getUserPresences());
         response().setContent(usersSync).setRecipientPlayers(drawingRoom.getSnapshotPlayersList()).write();
 
         // Stream authoritative canvas snapshot to the newly joined user.
@@ -84,6 +93,10 @@ public final class RoomEventHandler extends AbstractHandler
         }
 
         List<Player> remaining = drawingRoom.getSnapshotPlayersList();
+        if (isInfoEnabled()) {
+            info("ROOM LEAVE", buildgen("player=", player.getIdentity(), " room=", drawingRoom.getId(),
+                    " mode=", mode, " remaining=", remaining.size()));
+        }
         if (!remaining.isEmpty()) {
             ZeroMap usersSync = ProtocolMapper.toUsersSync(
                     drawingRoom.getId(), drawingRoom.getOwnerIdentity(), drawingRoom.getUserPresences());

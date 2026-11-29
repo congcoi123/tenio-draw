@@ -104,6 +104,9 @@ public final class RoomCommandService extends AbstractHandler {
     }
 
     private void sendJoinFailure(Player player, String errCode, String msg) {
+        if (isInfoEnabled()) {
+            info("ROOM REQUEST REJECTED", buildgen("player=", player.getIdentity(), " reason=", errCode));
+        }
         ZeroMap fail = map()
                 .putByte(ProtocolKeys.OP, OpCode.ROOM_JOIN_RES)
                 .putBoolean(ProtocolKeys.OK, false)

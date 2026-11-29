@@ -4,16 +4,10 @@ A collaborative drawing app powered by **TenIO Core 1.1.0**, the **TenIO Java Cl
 
 ## Build and run
 
-Use **Java 21** and **Maven 3.9+** for Draw and Core. The SDK itself builds with **JDK 17** and produces Java 7-compatible classes. If the artifacts have not been published, install them from their repositories first:
+Use **Java 21** and **Maven 3.9+**. Maven downloads **TenIO Core 1.1.0** and **TenIO Java Client SDK 1.0.0** from Maven Central; no SDK checkout or local SDK build is required.
 
 ```sh
-# With JDK 17, in tenio-java-client-sdk:
-mvn -f sdk/pom.xml -Dgpg.skip=true clean install
-
-# With JDK 21, in tenio-core:
-mvn -Dgpg.skip=true -Dmaven.javadoc.skip=true clean install
-
-# With JDK 21, in tenio-draw:
+# In tenio-draw, using JDK 21:
 mvn clean install
 ```
 
@@ -65,6 +59,12 @@ Every authenticated request uses `@ClientCommand`, resolved by `DrawClientComman
 
 Pen/eraser segments and heartbeats use INLINE execution. Fill, clear, tool updates and recovery use Core's room lane with mailbox capacity 256. Room membership operations use SESSION execution. The canvas lock assigns one authoritative order across inline and queued operations. Each room additionally accepts **one fill or clear per second in total**, shared across players and both bulk command types. Only the owner can clear. Fill/clear requests sent as stroke commands are rejected, so the high-frequency command cannot bypass these limits.
 
+Room-ID validation is declared explicitly by room-dependent commands through `requiresCurrentRoom()`. It does not inspect `@ClientCommand.execution`, so INLINE drawing receives the same stale-room protection as ROOM commands.
+
+## Important server logs
+
+INFO logs record player login/disconnection/reconnection, room creation/join/leave, rejected room joins, and successful canvas fill/clear operations. Canvas action logs include the player, room and committed sequence. Passwords, authentication tokens, drawing payloads, individual pen segments, heartbeats and routine synchronization polls are not logged at INFO.
+
 ## Prediction and synchronization
 
 - A pen or eraser segment is predicted only after the transport accepts it locally. SDK and browser sends report backpressure; queued requests are never discarded to make space for newer requests.
@@ -75,6 +75,8 @@ Pen/eraser segments and heartbeats use INLINE execution. Fill, clear, tool updat
 - Sync responses acknowledge the client-operation barrier. Once all operations through that server sequence have arrived, predictions rejected by validation, admission or rate limiting are retired as well.
 - Old deltas fall back to bounded, chunked RLE snapshots. Decoding and CRC validation complete before replacing the verified canvas. Live updates newer than the snapshot are replayed afterward.
 - Event processing, outstanding predictions, reordering and snapshot buffers are bounded. Reconnection replaces stale transport callbacks and restores the room with a fresh snapshot.
+
+The canvas renders underneath the Scene2D UI. Clear confirmation stays visible and modal above the canvas; Cancel or Escape closes it without sending a request. Only confirming Clear sends the rate-limited ROOM command.
 
 ## Project layout
 

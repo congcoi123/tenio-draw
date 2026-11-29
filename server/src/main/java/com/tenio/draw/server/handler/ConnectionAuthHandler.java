@@ -95,7 +95,8 @@ public final class ConnectionAuthHandler extends AbstractHandler
 
         byte op = message.getByte(ProtocolKeys.OP);
         if (op == OpCode.RECONNECT_REQ) {
-            // Reconnection token did not match an active retained player; reject cleanly so client falls back to fresh login.
+            // Reconnection token did not match an active retained player; reject cleanly so client
+            // falls back to fresh login.
             sendLoginFailure(session, ErrorCode.INVALID_TOKEN, "Session expired; please log in again");
             return;
         }
@@ -132,12 +133,17 @@ public final class ConnectionAuthHandler extends AbstractHandler
         player.setProperty(DrawServerContext.PLAYER_PROP_UDP_TOKEN, udpToken);
 
         sendLoginSuccess(player, reconnectToken, udpToken);
+        if (isInfoEnabled()) {
+            info("PLAYER LOGIN", buildgen("player=", player.getIdentity(), " session=",
+                    player.getSession().map(Session::getId).orElse(null)));
+        }
     }
 
     @Override
     public void onPlayerConnectionResumed(Player player, Session session) {
         if (isInfoEnabled()) {
-            info("RECONNECT RESUMED", buildgen("Resumed player ", player.getIdentity(), " on session ", session.getId()));
+            info("RECONNECT RESUMED", buildgen("Resumed player ", player.getIdentity(), " on session ",
+                    session.getId()));
         }
         // Rotate UDP auth token on reconnect; preserve reconnectToken for subsequent recoveries.
         String reconnectToken = (String) player.getProperty(DrawServerContext.PLAYER_PROP_RECONNECT_TOKEN);
@@ -167,7 +173,8 @@ public final class ConnectionAuthHandler extends AbstractHandler
                 }
                 response().setContent(joinRes).setRecipientPlayer(player).write();
 
-                ZeroMap sync = ProtocolMapper.toUsersSync(drawingRoom.getId(), drawingRoom.getOwnerIdentity(), drawingRoom.getUserPresences());
+                ZeroMap sync = ProtocolMapper.toUsersSync(drawingRoom.getId(), drawingRoom.getOwnerIdentity(),
+                        drawingRoom.getUserPresences());
                 response().setContent(sync).setRecipientPlayers(drawingRoom.getSnapshotPlayersList()).write();
 
                 snapshotSender.sendSnapshot(player, drawingRoom);
@@ -181,11 +188,15 @@ public final class ConnectionAuthHandler extends AbstractHandler
         if (playerName == null) {
             return;
         }
+        if (isInfoEnabled()) {
+            info("CONNECTION CLOSED", buildgen("player=", playerName, " session=", session.getId(), " mode=", mode));
+        }
         api().getPlayerByIdentity(playerName).ifPresent(player ->
                 player.getCurrentRoom().ifPresent(room -> {
                     if (room instanceof DrawingRoom drawingRoom) {
                         drawingRoom.setPlayerOnline(playerName, false);
-                        ZeroMap sync = ProtocolMapper.toUsersSync(drawingRoom.getId(), drawingRoom.getOwnerIdentity(), drawingRoom.getUserPresences());
+                        ZeroMap sync = ProtocolMapper.toUsersSync(drawingRoom.getId(),
+                                drawingRoom.getOwnerIdentity(), drawingRoom.getUserPresences());
                         response().setContent(sync).setRecipientPlayers(drawingRoom.getSnapshotPlayersList()).write();
                     }
                 }));
@@ -193,6 +204,9 @@ public final class ConnectionAuthHandler extends AbstractHandler
 
     @Override
     public void onDisconnectPlayer(Player player, PlayerDisconnectMode mode) {
+        if (isInfoEnabled()) {
+            info("PLAYER DISCONNECT", buildgen("player=", player.getIdentity(), " mode=", mode));
+        }
         // Command rate-limit state is released by Core with the session.
     }
 
@@ -208,6 +222,9 @@ public final class ConnectionAuthHandler extends AbstractHandler
     }
 
     private void sendLoginFailure(Session session, String errorCode, String message) {
+        if (isInfoEnabled()) {
+            info("LOGIN REJECTED", buildgen("session=", session.getId(), " reason=", errorCode));
+        }
         ZeroMap parcel = map()
                 .putByte(ProtocolKeys.OP, OpCode.LOGIN_RES)
                 .putBoolean(ProtocolKeys.OK, false)

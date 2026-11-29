@@ -20,6 +20,11 @@ public final class ClearCommand extends AbstractDrawCommand {
     private CanvasCommandService service;
 
     @Override
+    protected boolean requiresCurrentRoom() {
+        return true;
+    }
+
+    @Override
     protected void handle(Player player, ZeroMap message) {
         service.handleDrawOp(player, message);
     }

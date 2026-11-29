@@ -23,7 +23,8 @@ import java.util.concurrent.locks.ReentrantLock;
  */
 public final class RoomCanvasState {
 
-    private static final long BULK_OPERATION_INTERVAL_NANOS = CanvasConfig.BULK_OPERATION_COOLDOWN_SECONDS * 1_000_000_000L;
+    private static final long BULK_OPERATION_INTERVAL_NANOS =
+            CanvasConfig.BULK_OPERATION_COOLDOWN_SECONDS * 1_000_000_000L;
     private static final int STROKE_STREAM = 0;
     private static final int BULK_STREAM = 1;
     private static final int OPERATION_STREAM_COUNT = 2;

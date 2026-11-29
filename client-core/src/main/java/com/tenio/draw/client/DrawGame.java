@@ -67,11 +67,14 @@ public final class DrawGame extends Game {
 
   @Override
   public void dispose() {
+    // Disconnect must not trigger a screen transition while graphics resources are being disposed.
+    networkClient.setListener(null);
+    networkClient.disconnect();
     Screen current = getScreen();
+    setScreen(null);
     if (current != null) {
       current.dispose();
     }
-    networkClient.disconnect();
     if (managedSkin != null) {
       managedSkin.dispose();
     }

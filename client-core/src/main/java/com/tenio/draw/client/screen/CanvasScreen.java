@@ -62,6 +62,7 @@ public final class CanvasScreen extends ScreenAdapter implements NetworkClient.C
   private String ownerName;
 
   private final Stage stage;
+  private final Table root;
   private final SpriteBatch canvasBatch;
   private final Pixmap canvasPixmap;
   private final Texture canvasTexture;
@@ -112,7 +113,7 @@ public final class CanvasScreen extends ScreenAdapter implements NetworkClient.C
 
     this.canvasController.reset(game.getNetworkClient().getDisplayName());
 
-    Table root = new Table();
+    root = new Table();
     root.setFillParent(true);
     root.pad(12f);
     stage.addActor(root);
@@ -276,6 +277,7 @@ public final class CanvasScreen extends ScreenAdapter implements NetworkClient.C
   }
 
   private void showClearConfirmDialog() {
+    drawingStroke = false;
     Dialog dialog = new Dialog("Clear Canvas", game.getSkin()) {
       @Override
       protected void result(Object object) {
@@ -291,6 +293,7 @@ public final class CanvasScreen extends ScreenAdapter implements NetworkClient.C
     dialog.text("Clear the entire canvas for everyone in " + roomName + "?");
     dialog.button("Cancel", false);
     dialog.button("Clear", true);
+    dialog.key(Input.Keys.ESCAPE, false);
     dialog.show(stage);
   }
 
@@ -457,8 +460,7 @@ public final class CanvasScreen extends ScreenAdapter implements NetworkClient.C
     Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
 
     stage.act(delta);
-    stage.draw();
-
+    root.validate();
     updateCanvasViewportRect();
     canvasBatch.getProjectionMatrix().setToOrtho2D(
         0, 0, Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
@@ -470,6 +472,8 @@ public final class CanvasScreen extends ScreenAdapter implements NetworkClient.C
         canvasViewportRect.width,
         canvasViewportRect.height);
     canvasBatch.end();
+    // UI and modal dialogs must remain above the drawing surface.
+    stage.draw();
   }
 
   @Override

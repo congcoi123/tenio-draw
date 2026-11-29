@@ -119,7 +119,8 @@ public final class DrawServerContext extends SystemLogger {
      *
      * @return created {@link DrawingRoom}, or {@link Optional#empty()} if the room name is taken
      */
-    public Optional<DrawingRoom> createRoom(ServerApi api, String roomName, String plaintextPassword, int maxPlayers, Player owner) {
+    public Optional<DrawingRoom> createRoom(ServerApi api, String roomName, String plaintextPassword,
+            int maxPlayers, Player owner) {
         String lowerName = roomName.toLowerCase();
         DrawingRoom room = new DrawingRoom(passwordHasher);
         if (roomIdsByLowerName.putIfAbsent(lowerName, room.getId()) != null) {
@@ -148,6 +149,11 @@ public final class DrawServerContext extends SystemLogger {
         }
 
         roomsById.put(room.getId(), room);
+        if (isInfoEnabled()) {
+            info("ROOM CREATE", buildgen("room=", room.getId(), " owner=",
+                    owner == null ? "<server>" : owner.getIdentity(), " capacity=", maxPlayers,
+                    " protected=", !room.isPublic()));
+        }
         if (persistenceWorker != null) {
             persistenceWorker.saveRoomAsync(room);
         }
