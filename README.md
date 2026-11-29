@@ -117,6 +117,10 @@ Client code uses the SDK's `DataMap` and `DataArray` directly. Desktop networkin
 - Old deltas fall back to bounded, chunked RLE snapshots. Decoding and CRC validation complete before replacing the verified canvas. Live updates newer than the snapshot are replayed afterward.
 - Event processing, outstanding predictions, reordering and snapshot buffers are bounded. Reconnection replaces stale transport callbacks and restores the room with a fresh snapshot.
 
+The lobby shows rejected sends and transport errors instead of retrying refresh recursively. Refresh retrieves the current room directory; creating a room joins its creator automatically. If a request was not sent because the connection is busy, wait for the connection to recover before retrying.
+
+**Disconnect** stops automatic reconnection but retains the recovery token in memory. Connecting again with the same host, port and display name resumes the retained player and room without resetting drawing operation IDs. A different endpoint or name starts a fresh login. If the retained player has expired or the server restarted, the client retries fresh login once. Another client without that token still cannot take an existing display name; closing or reloading the application loses the in-memory token.
+
 The canvas renders underneath the Scene2D UI. Clear confirmation stays visible and modal above the canvas; Cancel or Escape closes it without sending a request. Only confirming Clear sends the rate-limited ROOM command.
 
 ## Project layout

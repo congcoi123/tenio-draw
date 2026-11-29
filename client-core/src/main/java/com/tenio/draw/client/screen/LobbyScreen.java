@@ -42,6 +42,7 @@ public final class LobbyScreen extends ScreenAdapter implements NetworkClient.Cl
     private final Label connectionLabel;
     private final Label feedbackLabel;
     private final Table roomListTable;
+    private ConnectionStatus lastStatus;
 
     public LobbyScreen(DrawGame game) {
         this.game = game;
@@ -245,6 +246,7 @@ public final class LobbyScreen extends ScreenAdapter implements NetworkClient.Cl
         game.getNetworkClient().setListener(this);
         userLabel.setText("User: " + game.getNetworkClient().getDisplayName());
         connectionLabel.setText(game.getNetworkClient().getTransportBadge());
+        lastStatus = game.getNetworkClient().getStatus();
         game.getNetworkClient().sendRoomListRequest();
     }
 
@@ -267,11 +269,17 @@ public final class LobbyScreen extends ScreenAdapter implements NetworkClient.Cl
 
     @Override
     public void onStatusChanged(ConnectionStatus status, String detail) {
-        connectionLabel.setText(game.getNetworkClient().getTransportBadge());
+        boolean connected = status == ConnectionStatus.CONNECTED && lastStatus != status;
+        lastStatus = status;
+        String badge = game.getNetworkClient().getTransportBadge();
+        connectionLabel.setText(badge);
         if (status == ConnectionStatus.DISCONNECTED) {
             game.openLogin();
-        } else if (status == ConnectionStatus.CONNECTED) {
+        } else if (connected) {
+            feedbackLabel.setText("");
             game.getNetworkClient().sendRoomListRequest();
+        } else if (detail != null && !detail.equals(badge)) {
+            feedbackLabel.setText(detail);
         }
     }
 

@@ -77,7 +77,9 @@ public final class DesktopNetworkTransport implements NetworkTransport {
                 listener.onDisconnected(event.getReason());
             }
             case UDP_CLOSED -> udpReady = false;
-            case ERROR, CONNECT_FAILED -> listener.onError(event.getError() == null
+            case CONNECT_FAILED -> listener.onDisconnected(event.getError() == null
+                    ? event.getReason() : event.getError().getMessage());
+            case ERROR -> listener.onError(event.getError() == null
                     ? event.getReason() : event.getError().getMessage());
             default -> {
                 // UDP_OPENED precedes authenticated registration and is not readiness.

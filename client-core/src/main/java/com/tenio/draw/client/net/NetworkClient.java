@@ -2,6 +2,7 @@ package com.tenio.draw.client.net;
 
 import com.tenio.draw.shared.model.DrawingOp;
 import com.tenio.draw.shared.model.DrawingTool;
+import com.tenio.draw.shared.protocol.ErrorCode;
 import com.tenio.draw.shared.protocol.OpCode;
 import com.tenio.draw.shared.protocol.ProtocolKeys;
 import com.tenio.client.data.DataMap;
@@ -72,15 +73,24 @@ public final class NetworkClient implements TransportListener {
     }
 
     /**
-     * Connects to the server and sends {@code LOGIN_REQ}.
+     * Connects to the server, resuming the previous authenticated player when the host,
+     * port and display name match. A different endpoint or name starts a fresh login.
+     *
+     * @param host server host
+     * @param port reliable transport port
+     * @param displayName player identity
      */
     public void connectAndLogin(String host, int port, String displayName) {
+        boolean resume = reconnectToken != null && this.host.equals(host)
+                && this.port == port && displayName.equals(this.displayName);
         this.host = host;
         this.port = port;
         this.displayName = displayName;
-        this.reconnectToken = null;
-        this.roomId = 0L;
-        this.clientOpCounter = 0L;
+        if (!resume) {
+            this.reconnectToken = null;
+            this.roomId = 0L;
+            this.clientOpCounter = 0L;
+        }
         this.intentionalDisconnect = false;
         this.udpReady = false;
         this.reconnectDelay = INITIAL_RECONNECT_DELAY_SECONDS;
@@ -89,12 +99,13 @@ public final class NetworkClient implements TransportListener {
     }
 
     /**
-     * Intentionally disconnects and cancels automatic reconnection.
+     * Intentionally disconnects and cancels automatic reconnection. Retains the in-memory
+     * recovery token so reconnecting with the same endpoint and name can resume the player
+     * retained by the server. Tokens are never sent to a different endpoint.
      */
     public void disconnect() {
         this.intentionalDisconnect = true;
         this.connectionGeneration++;
-        this.reconnectToken = null;
         this.udpReady = false;
         transport.disconnect();
         setStatus(ConnectionStatus.DISCONNECTED, "Disconnected");
@@ -289,8 +300,19 @@ public final class NetworkClient implements TransportListener {
                 if (udpPort > 0 && udpToken != null && !udpToken.isEmpty()) {
                     transport.enableUdp(host, udpPort, displayName, udpToken);
                 }
+            } else if (reconnectToken != null
+                    && ErrorCode.INVALID_TOKEN.equals(message.getString(ProtocolKeys.ERR))) {
+                // The retained player may have expired or the server may have restarted.
+                this.reconnectToken = null;
+                this.roomId = 0L;
+                this.clientOpCounter = 0L;
+                this.connectionGeneration++;
+                transport.disconnect();
+                setStatus(ConnectionStatus.CONNECTING, "Previous session expired; logging in again...");
+                connectTransport();
+                return;
             } else {
-                // Explicit login/token rejection: stop auto-reconnect so user can re-enter name.
+                // Explicit login rejection: stop auto-reconnect so user can re-enter name.
                 this.intentionalDisconnect = true;
                 this.reconnectToken = null;
                 transport.disconnect();
