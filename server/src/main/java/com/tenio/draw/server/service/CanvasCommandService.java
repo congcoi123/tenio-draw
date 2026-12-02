@@ -2,8 +2,6 @@ package com.tenio.draw.server.service;
 
 import com.tenio.common.data.zero.ZeroArray;
 import com.tenio.common.data.zero.ZeroMap;
-import com.tenio.core.bootstrap.annotation.Autowired;
-import com.tenio.core.bootstrap.annotation.Component;
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.Room;
 import com.tenio.core.handler.AbstractHandler;
@@ -16,6 +14,7 @@ import com.tenio.draw.shared.model.OpType;
 import com.tenio.draw.shared.protocol.ErrorCode;
 import com.tenio.draw.shared.protocol.OpCode;
 import com.tenio.draw.shared.protocol.ProtocolKeys;
+import com.tenio.spring.boot.annotation.Component;
 
 import java.util.List;
 import java.util.Optional;
@@ -28,11 +27,19 @@ public final class CanvasCommandService extends AbstractHandler {
 
     private static final int MAX_SYNC_OPERATIONS = 64;
 
-    @Autowired
-    private DrawServerContext context;
+    private final DrawServerContext context;
+    private final SnapshotSender snapshotSender;
 
-    @Autowired
-    private SnapshotSender snapshotSender;
+    /**
+     * Creates this component with its application dependencies.
+     *
+     * @param context the drawing server context
+     * @param snapshotSender the canvas snapshot sender
+     */
+    public CanvasCommandService(DrawServerContext context, SnapshotSender snapshotSender) {
+        this.context = context;
+        this.snapshotSender = snapshotSender;
+    }
 
     /**
      * Validates and broadcasts the participant tool selection on its room lane.

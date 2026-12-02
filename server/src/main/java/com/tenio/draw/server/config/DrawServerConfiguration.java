@@ -1,8 +1,8 @@
 package com.tenio.draw.server.config;
 
 import com.tenio.common.configuration.Configuration;
-import com.tenio.core.bootstrap.annotation.Setting;
 import com.tenio.core.configuration.CoreConfiguration;
+import com.tenio.spring.boot.annotation.Setting;
 
 import java.util.Map;
 

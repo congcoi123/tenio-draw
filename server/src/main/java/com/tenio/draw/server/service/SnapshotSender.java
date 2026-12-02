@@ -2,7 +2,6 @@ package com.tenio.draw.server.service;
 
 import com.tenio.common.data.DataUtility;
 import com.tenio.common.data.zero.ZeroMap;
-import com.tenio.core.bootstrap.annotation.Component;
 import com.tenio.core.entity.Player;
 import com.tenio.core.network.entity.outbound.implement.ResponseImpl;
 import com.tenio.draw.server.domain.DrawingRoom;
@@ -10,6 +9,7 @@ import com.tenio.draw.server.domain.RoomCanvasState;
 import com.tenio.draw.shared.canvas.CanvasConfig;
 import com.tenio.draw.shared.protocol.OpCode;
 import com.tenio.draw.shared.protocol.ProtocolKeys;
+import com.tenio.spring.boot.annotation.Component;
 
 import java.util.Arrays;
 

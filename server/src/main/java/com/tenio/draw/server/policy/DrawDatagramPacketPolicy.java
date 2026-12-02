@@ -2,9 +2,9 @@ package com.tenio.draw.server.policy;
 
 import com.tenio.common.data.DataCollection;
 import com.tenio.common.data.zero.ZeroMap;
-import com.tenio.core.bootstrap.annotation.Component;
 import com.tenio.core.network.zero.engine.reader.policy.DatagramPacketPolicy;
 import com.tenio.draw.shared.protocol.ProtocolKeys;
+import com.tenio.spring.boot.annotation.Component;
 import org.apache.commons.lang3.tuple.Pair;
 
 /**

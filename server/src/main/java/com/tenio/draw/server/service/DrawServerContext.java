@@ -2,7 +2,6 @@ package com.tenio.draw.server.service;
 
 import com.tenio.common.logger.SystemLogger;
 import com.tenio.core.api.ServerApi;
-import com.tenio.core.bootstrap.annotation.Component;
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.Room;
 import com.tenio.core.entity.define.mode.RoomRemoveMode;
@@ -19,6 +18,7 @@ import com.tenio.draw.server.persistence.PersistenceWorker;
 import com.tenio.draw.server.persistence.RoomRepository;
 import com.tenio.draw.server.security.PasswordHasher;
 import com.tenio.draw.shared.model.RoomSummary;
+import com.tenio.spring.boot.annotation.Component;
 
 import java.util.ArrayList;
 import java.util.Collection;
