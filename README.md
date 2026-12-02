@@ -1,6 +1,6 @@
 # TenIO Collaborative Draw
 
-A collaborative drawing app powered by **TenIO Core 1.1.0**, the **TenIO Java Client SDK 1.0.0** and **LibGDX 1.14.2**. Draw together from the desktop client or a browser, with shared rooms, pen/eraser tools, bucket fill, owner-controlled clearing and H2 persistence.
+A collaborative drawing app powered by **TenIO Core 1.2.0**, the **TenIO Java Client SDK 1.0.0** and **LibGDX 1.14.2**. Draw together from the desktop client or a browser, with shared rooms, pen/eraser tools, bucket fill, owner-controlled clearing and H2 persistence.
 
 ## Demo
 
@@ -18,7 +18,7 @@ TenIO Draw is a practical application of the TenIO framework and its Java client
 | --- | --- |
 | [TenIO Draw](https://github.com/tengames/tenio-draw) | This collaborative drawing demo: authoritative Java server, LibGDX desktop client and TeaVM browser client. |
 | [TenIO](https://github.com/congcoi123/tenio) | Main framework repository and entry point for the TenIO ecosystem. |
-| [TenIO Core](https://github.com/congcoi123/tenio-core) | Multiplayer server runtime: networking, players, rooms, events, client commands, scheduling and profiles. Draw uses **1.2.0-SNAPSHOT** via the Spring Boot starter. |
+| [TenIO Core](https://github.com/congcoi123/tenio-core) | Multiplayer server runtime: networking, players, rooms, events, client commands, scheduling and profiles. Draw uses **1.2.0** via the Spring Boot starter. |
 | [TenIO Common](https://github.com/congcoi123/tenio-common) | Shared framework utilities and data serialization, including Zero and MessagePack containers. |
 | [TenIO Engine](https://github.com/congcoi123/tenio-engine) | Game development utilities, including entity/component systems, state machines and steering behaviors. |
 | [TenIO Java Client SDK](https://github.com/congcoi123/tenio-java-client-sdk) | Standalone Java client SDK with manually registered event listeners, data containers and networking. Draw uses version **1.0.0**. The repository also includes client tools. |
@@ -26,7 +26,7 @@ TenIO Draw is a practical application of the TenIO framework and its Java client
 
 ## Build and run
 
-Use **JDK 21** and **Maven 3.9+**. The server uses `tenio-spring-boot-starter:1.2.0-SNAPSHOT`. Install the matching Core and starter snapshots from the TenIO Core checkout before building Draw.
+Use **JDK 21** and **Maven 3.9+**. The server uses `tenio-spring-boot-starter:1.2.0`. If you are building TenIO from source, install the matching Core and starter release from the TenIO Core checkout first.
 
 ```sh
 mvn -Dgpg.skip=true install
@@ -35,7 +35,7 @@ mvn -f integrations/spring-boot/pom.xml install
 
 The clients use **TenIO Java Client SDK 1.0.0** from Maven Central. For details on server lifecycle and the composed annotations, see the [TenIO Spring Boot integration manual](https://github.com/congcoi123/tenio-core/tree/master/integrations/spring-boot).
 
-Run commands below from the **TenIO Draw repository root**:
+Build from the **TenIO Draw repository root**:
 
 ```sh
 mvn clean install
