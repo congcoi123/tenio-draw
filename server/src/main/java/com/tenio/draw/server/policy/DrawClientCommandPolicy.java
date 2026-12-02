@@ -2,9 +2,9 @@ package com.tenio.draw.server.policy;
 
 import com.tenio.common.data.DataCollection;
 import com.tenio.common.data.zero.ZeroMap;
-import com.tenio.core.bootstrap.annotation.Component;
 import com.tenio.core.command.client.ClientCommandPolicy;
 import com.tenio.draw.shared.protocol.ProtocolKeys;
+import com.tenio.spring.boot.annotation.Component;
 
 /**
  * Resolves Draw's byte or SDK short opcode without changing the application payload.

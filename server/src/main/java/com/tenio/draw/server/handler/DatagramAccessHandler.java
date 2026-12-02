@@ -1,7 +1,6 @@
 package com.tenio.draw.server.handler;
 
 import com.tenio.common.data.zero.ZeroMap;
-import com.tenio.core.bootstrap.annotation.EventHandler;
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.define.result.AccessDatagramChannelResult;
 import com.tenio.core.handler.AbstractHandler;
@@ -10,6 +9,7 @@ import com.tenio.core.handler.event.EventAccessDatagramChannelRequestValidationR
 import com.tenio.draw.server.service.DrawServerContext;
 import com.tenio.draw.shared.protocol.OpCode;
 import com.tenio.draw.shared.protocol.ProtocolKeys;
+import com.tenio.spring.boot.annotation.EventHandler;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;

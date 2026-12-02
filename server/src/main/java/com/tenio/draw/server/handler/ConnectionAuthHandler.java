@@ -1,8 +1,6 @@
 package com.tenio.draw.server.handler;
 
 import com.tenio.common.data.zero.ZeroMap;
-import com.tenio.core.bootstrap.annotation.Autowired;
-import com.tenio.core.bootstrap.annotation.EventHandler;
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.define.mode.PlayerDisconnectMode;
 import com.tenio.core.entity.define.result.ConnectionEstablishedResult;
@@ -23,6 +21,7 @@ import com.tenio.draw.server.service.SnapshotSender;
 import com.tenio.draw.shared.protocol.ErrorCode;
 import com.tenio.draw.shared.protocol.OpCode;
 import com.tenio.draw.shared.protocol.ProtocolKeys;
+import com.tenio.spring.boot.annotation.EventHandler;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -41,11 +40,19 @@ public final class ConnectionAuthHandler extends AbstractHandler
         EventConnectionWillBeClosed,
         EventDisconnectPlayer<Player> {
 
-    @Autowired
-    private DrawServerContext context;
+    private final DrawServerContext context;
+    private final SnapshotSender snapshotSender;
 
-    @Autowired
-    private SnapshotSender snapshotSender;
+    /**
+     * Creates this component with its application dependencies.
+     *
+     * @param context the drawing server context
+     * @param snapshotSender the canvas snapshot sender
+     */
+    public ConnectionAuthHandler(DrawServerContext context, SnapshotSender snapshotSender) {
+        this.context = context;
+        this.snapshotSender = snapshotSender;
+    }
 
     @Override
     public Optional<Player> onPlayerConnectionRetry(Session session, ZeroMap message) {

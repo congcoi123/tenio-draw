@@ -18,7 +18,7 @@ TenIO Draw is a practical application of the TenIO framework and its Java client
 | --- | --- |
 | [TenIO Draw](https://github.com/tengames/tenio-draw) | This collaborative drawing demo: authoritative Java server, LibGDX desktop client and TeaVM browser client. |
 | [TenIO](https://github.com/congcoi123/tenio) | Main framework repository and entry point for the TenIO ecosystem. |
-| [TenIO Core](https://github.com/congcoi123/tenio-core) | Multiplayer server runtime: networking, players, rooms, events, client commands, scheduling and profiles. Draw uses version **1.1.0**. |
+| [TenIO Core](https://github.com/congcoi123/tenio-core) | Multiplayer server runtime: networking, players, rooms, events, client commands, scheduling and profiles. Draw uses **1.2.0-SNAPSHOT** via the Spring Boot starter. |
 | [TenIO Common](https://github.com/congcoi123/tenio-common) | Shared framework utilities and data serialization, including Zero and MessagePack containers. |
 | [TenIO Engine](https://github.com/congcoi123/tenio-engine) | Game development utilities, including entity/component systems, state machines and steering behaviors. |
 | [TenIO Java Client SDK](https://github.com/congcoi123/tenio-java-client-sdk) | Standalone Java client SDK with manually registered event listeners, data containers and networking. Draw uses version **1.0.0**. The repository also includes client tools. |
@@ -26,7 +26,14 @@ TenIO Draw is a practical application of the TenIO framework and its Java client
 
 ## Build and run
 
-Use **JDK 21** and **Maven 3.9+**. Maven resolves **TenIO Core 1.1.0** and **TenIO Java Client SDK 1.0.0** from Maven Central. The published SDK JAR is a dependency of the clients.
+Use **JDK 21** and **Maven 3.9+**. The server uses `tenio-spring-boot-starter:1.2.0-SNAPSHOT`. Install the matching Core and starter snapshots from the TenIO Core checkout before building Draw.
+
+```sh
+mvn -Dgpg.skip=true install
+mvn -f integrations/spring-boot/pom.xml install
+```
+
+The clients use **TenIO Java Client SDK 1.0.0** from Maven Central. For details on server lifecycle and the composed annotations, see the [TenIO Spring Boot integration manual](https://github.com/congcoi123/tenio-core/tree/master/integrations/spring-boot).
 
 Run commands below from the **TenIO Draw repository root**:
 
@@ -48,7 +55,7 @@ Open **Run → Edit Configurations → + → Application** and create these conf
 
 For each configuration, set **Working directory** to the TenIO Draw repository root, for example `C:\Users\x\Documents\GitHub\tenio-draw`. Use `$PROJECT_DIR$` when this repository is the IntelliJ project root. Keep **Build** enabled under **Before launch**.
 
-**Draw Server:** leave **Program arguments** empty to load the bundled `configuration.draw.xml`. To use an external configuration, enter `server/src/main/resources/configuration.draw.xml` as the first program argument; quote paths containing spaces. Run one server and wait for the `DRAW SERVER READY` log before connecting clients.
+**Draw Server:** leave **Program arguments** empty to load the bundled `configuration.draw.xml`. To use an external configuration, enter `--tenio.config=server/src/main/resources/configuration.draw.xml` in **Program arguments**. Quote the full argument if the path contains spaces. Run one server and wait for the `DRAW SERVER READY` log before connecting clients.
 
 **Draw Desktop:** leave **Program arguments** empty. On macOS, add `-XstartOnFirstThread` under **VM options**. Start the client and connect to `localhost:8032`; the SDK registers UDP on port `20004` after login.
 
@@ -98,8 +105,10 @@ java -jar client-desktop/target/tenio-draw-desktop.jar
 Run these in separate terminals. Add `-XstartOnFirstThread` before `-jar` for the desktop client on macOS. The server defaults to its bundled Draw XML independently of the working directory. To supply an external XML:
 
 ```sh
-java -jar server/target/tenio-draw-server.jar server/src/main/resources/configuration.draw.xml
+java -jar server/target/tenio-draw-server.jar --tenio.config=server/src/main/resources/configuration.draw.xml
 ```
+
+The first positional XML path also works for existing launch scripts. Closing the Spring application context stops TenIO and runs Draw’s persistence teardown. Relative H2 database paths still resolve from the working directory.
 
 ## Commands and room ordering
 

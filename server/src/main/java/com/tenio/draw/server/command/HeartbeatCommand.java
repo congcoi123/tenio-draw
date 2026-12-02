@@ -1,11 +1,11 @@
 package com.tenio.draw.server.command;
 
 import com.tenio.common.data.zero.ZeroMap;
-import com.tenio.core.bootstrap.annotation.ClientCommand;
 import com.tenio.core.command.client.ExecutionMode;
 import com.tenio.core.entity.Player;
 import com.tenio.draw.shared.protocol.OpCode;
 import com.tenio.draw.shared.protocol.ProtocolKeys;
+import com.tenio.spring.boot.annotation.ClientCommand;
 
 /**
  * Echoes application heartbeats without running canvas work on a session thread.

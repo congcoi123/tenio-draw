@@ -1,8 +1,6 @@
 package com.tenio.draw.server.service;
 
 import com.tenio.common.data.zero.ZeroMap;
-import com.tenio.core.bootstrap.annotation.Autowired;
-import com.tenio.core.bootstrap.annotation.Component;
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.define.mode.PlayerLeaveRoomMode;
 import com.tenio.core.handler.AbstractHandler;
@@ -11,6 +9,7 @@ import com.tenio.draw.server.security.InputValidator;
 import com.tenio.draw.shared.protocol.ErrorCode;
 import com.tenio.draw.shared.protocol.OpCode;
 import com.tenio.draw.shared.protocol.ProtocolKeys;
+import com.tenio.spring.boot.annotation.Component;
 
 import java.util.Optional;
 
@@ -20,8 +19,16 @@ import java.util.Optional;
 @Component
 public final class RoomCommandService extends AbstractHandler {
 
-    @Autowired
-    private DrawServerContext context;
+    private final DrawServerContext context;
+
+    /**
+     * Creates this component with its application dependencies.
+     *
+     * @param context the drawing server context
+     */
+    public RoomCommandService(DrawServerContext context) {
+        this.context = context;
+    }
 
     /**
      * Sends a snapshot of available rooms.

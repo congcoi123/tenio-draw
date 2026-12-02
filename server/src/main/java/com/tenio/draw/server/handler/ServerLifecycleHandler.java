@@ -1,12 +1,11 @@
 package com.tenio.draw.server.handler;
 
-import com.tenio.core.bootstrap.annotation.Autowired;
-import com.tenio.core.bootstrap.annotation.EventHandler;
 import com.tenio.core.handler.AbstractHandler;
 import com.tenio.core.handler.event.EventServerInitialization;
 import com.tenio.core.handler.event.EventServerTeardown;
 import com.tenio.draw.server.config.DrawServerConfiguration;
 import com.tenio.draw.server.service.DrawServerContext;
+import com.tenio.spring.boot.annotation.EventHandler;
 
 /**
  * Initializes H2/MySQL persistence and restores persisted rooms on server startup,
@@ -16,11 +15,19 @@ import com.tenio.draw.server.service.DrawServerContext;
 public final class ServerLifecycleHandler extends AbstractHandler
         implements EventServerInitialization, EventServerTeardown {
 
-    @Autowired
-    private DrawServerConfiguration configuration;
+    private final DrawServerConfiguration configuration;
+    private final DrawServerContext context;
 
-    @Autowired
-    private DrawServerContext context;
+    /**
+     * Creates this component with its application dependencies.
+     *
+     * @param configuration the drawing server configuration
+     * @param context the drawing server context
+     */
+    public ServerLifecycleHandler(DrawServerConfiguration configuration, DrawServerContext context) {
+        this.configuration = configuration;
+        this.context = context;
+    }
 
     @Override
     public void onServerInitialization(String serverName) {

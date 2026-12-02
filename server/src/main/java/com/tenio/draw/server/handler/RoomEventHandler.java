@@ -1,8 +1,6 @@
 package com.tenio.draw.server.handler;
 
 import com.tenio.common.data.zero.ZeroMap;
-import com.tenio.core.bootstrap.annotation.Autowired;
-import com.tenio.core.bootstrap.annotation.EventHandler;
 import com.tenio.core.entity.Player;
 import com.tenio.core.entity.Room;
 import com.tenio.core.entity.define.mode.PlayerLeaveRoomMode;
@@ -18,6 +16,7 @@ import com.tenio.draw.server.service.SnapshotSender;
 import com.tenio.draw.shared.protocol.ErrorCode;
 import com.tenio.draw.shared.protocol.OpCode;
 import com.tenio.draw.shared.protocol.ProtocolKeys;
+import com.tenio.spring.boot.annotation.EventHandler;
 
 import java.util.List;
 
@@ -30,11 +29,19 @@ public final class RoomEventHandler extends AbstractHandler
         implements EventPlayerJoinedRoomResult<Player, Room>,
         EventPlayerAfterLeftRoom<Player, Room> {
 
-    @Autowired
-    private DrawServerContext context;
+    private final DrawServerContext context;
+    private final SnapshotSender snapshotSender;
 
-    @Autowired
-    private SnapshotSender snapshotSender;
+    /**
+     * Creates this component with its application dependencies.
+     *
+     * @param context the drawing server context
+     * @param snapshotSender the canvas snapshot sender
+     */
+    public RoomEventHandler(DrawServerContext context, SnapshotSender snapshotSender) {
+        this.context = context;
+        this.snapshotSender = snapshotSender;
+    }
 
     @Override
     public void onPlayerJoinedRoomResult(Player player, Room room, PlayerJoinedRoomResult result) {
